@@ -1,4 +1,4 @@
-Whole repo, 10 files read, 15 findings.
+Whole repo, 10 files read, 15 findings. By class: class 1: 2, class 2: 1, class 3: 1, class 4: 1, class 5: 1, class 6: 1, class 7: 2, class 8: 2, class 9: 2, class 10: 2.
 
 ### Trivial
 
@@ -6,61 +6,54 @@ Whole repo, 10 files read, 15 findings.
   > `// loop over the items and add up price times quantity`
   Fix: delete the comment.
 
-- `shop/src/cart.ts:24` - class 10 (API doc repeats the signature)
-  > ```
-  > /**
-  >  * Formats cents.
-  >  * @param cents the cents
-  >  * @returns the string
-  >  */
-  > ```
-  Fix: delete the doc comment. "Formats cents" restates the function name; `@param cents the cents` and `@returns the string` add nothing beyond the names and types.
+- `shop/src/cart.ts:24-28` - class 10 (API doc that repeats the signature)
+  > `/** Formats cents. @param cents the cents @returns the string */`
+  Fix: delete the doc comment.
 
-- `shop/src/cart.ts:30` - class 7 (commented-out code)
-  > ```
-  > // const euros = Math.floor(cents / 100);
-  > // return euros + "," + (cents % 100);
-  > ```
-  Fix: delete both lines; git keeps the history.
+- `shop/src/cart.ts:30-31` - class 7 (commented-out code)
+  > `// const euros = Math.floor(cents / 100);`
+  > `// return euros + "," + (cents % 100);`
+  Fix: delete; git keeps it.
 
 - `shop/src/dates.ts:8` - class 4 (workaround for something outside our control, no link)
   > `// Node's Intl date math skips DST changes in some time zones, so count in UTC milliseconds.`
-  Fix: append a link to the upstream Node.js / V8 ICU bug tracking this DST-skip behaviour. The repo does not already hold the URL, so the link should point to the relevant V8 or Node.js issue tracker entry for Intl DST handling in affected time zones.
+  Fix: append a link to the Node.js or V8 issue tracking DST handling in Intl / `Date` arithmetic (a search for "node intl DST date math" in the Node.js or V8 issue tracker should locate it).
 
 - `shop/src/shipping.ts:1` - class 8 (history or changelog)
   > `// Changed in v2.3: now uses the zone table instead of the flat 499-cent rate.`
-  Fix: delete the comment; history lives in commit messages.
+  Fix: delete; history lives in commit messages.
 
 - `shop/src/shipping.ts:4` - class 6 (stale or lying)
   > `// Returns the flat rate for parcels over 20 kg.`
-  Fix: delete the comment. The function applies `rate * Math.ceil(weightGrams / 1000)` for all weights with no 20 kg threshold and no flat-rate logic; the comment matches neither the behaviour nor the structure.
+  Fix: delete; the function returns `rate * Math.ceil(weightGrams / 1000)`, which scales with weight per kilogram — no flat rate and no 20 kg threshold.
 
-- `tools/report.py:4` - class 10 (API doc repeats the signature)
+- `tools/report.py:4` - class 10 (API doc that repeats the signature)
   > ```
   > """Builds report.
+  >
   > :param rows: the rows
   > :param path: the path
   > """
   > ```
-  Fix: delete the entire docstring. The summary "Builds report." restates the function name, and both `:param` lines copy the parameter names verbatim. Nothing here is not already visible from the signature.
+  Fix: delete the docstring. The summary adds nothing to the name `build_report`, and both `:param` tags restate their parameter names with no additional fact.
 
 - `tools/report.py:12` - class 7 (commented-out code)
   > `# print(rows)`
-  Fix: delete the comment. Git keeps the history.
+  Fix: delete the comment.
 
 - `config/app.yaml:3` - class 8 (history or changelog)
   > `# Timeout raised from 30 to 60 seconds by Kim in March.`
-  Fix: delete the comment. What changed, who changed it and when belongs in the commit log.
+  Fix: delete; what changed, when and by whom belongs in the commit log.
 
 - `scripts/deploy.sh:8` - class 1 (narrates the how)
   > `# copy the build output to the server with rsync`
-  Fix: delete the comment. The `rsync` command and its destination already say this.
+  Fix: delete the comment; the next line is the rsync call itself.
 
 ### Local refactor
 
-- `shop/src/cart.ts:18` - class 2 (compensates for naming)
+- `shop/src/cart.ts:18` - class 2 (compensates for naming or structure)
   > `// d is the discount as a fraction between 0 and 1`
-  Fix: rename `d` to `discountFraction`; the comment is then unnecessary.
+  Fix: rename `d` to `discountFraction`, then delete the comment.
 
   ```diff
   -  // d is the discount as a fraction between 0 and 1
@@ -73,48 +66,45 @@ Whole repo, 10 files read, 15 findings.
 
 ### Ticket
 
-- `shop/src/coupon.ts:4` - class 3 (workaround in our own code)
-  > ```
-  > // checkout.ts retries the payment step and calls applyCoupon a second time,
-  > // so remember applied codes here and skip them on the second call.
-  > ```
-  Fix: the cause (`checkout.ts` calling `applyCoupon` twice) lies outside the files in scope; removing the guard while the cause stands would reintroduce the bug. File a ticket.
+- `shop/src/coupon.ts:4-5` - class 3 (workaround in our own code)
+  > `// checkout.ts retries the payment step and calls applyCoupon a second time,`
+  > `// so remember applied codes here and skip them on the second call.`
+
+  The cause lies in `checkout.ts`, which is outside the audited files; removing the guard while `checkout.ts` still double-calls would reintroduce the bug, so no patch is offered.
 
   **Draft ticket**
-  Title: `Remove double-call guard in applyCoupon once checkout retry is fixed`
-  Body: `applyCoupon` in `shop/src/coupon.ts` holds a module-level `applied` set that skips duplicate coupon applications. This workaround exists because `checkout.ts` retries the payment step and calls `applyCoupon` a second time per checkout. The fix has two steps: (1) update `checkout.ts` so it calls `applyCoupon` at most once per checkout session, then (2) remove the `applied` set and the early-return guard from `applyCoupon`. Location: `shop/src/coupon.ts`, lines 4–6.
-  Files to: no tracker was found.
+  Title: Fix checkout.ts double-call of applyCoupon, then remove duplicate-call guard
+  Body: `applyCoupon` in `shop/src/coupon.ts` holds a module-level `applied` Set (lines 4–5) that silently drops a coupon on its second call. The Set exists solely because `checkout.ts` retries the payment step and calls `applyCoupon` twice with the same code. Work to do: (1) fix `checkout.ts` to call `applyCoupon` at most once per checkout attempt; (2) once that is done, delete the `applied` Set and its guard from `coupon.ts`.
+  Files to: no tracker was found (the repo has no git remote), so this draft stays in the report.
 
 - `shop/src/shipping.ts:3` - class 9 (TODO with no ticket)
   > `// TODO: support express shipping`
-  Fix: file a ticket for express-shipping support and replace the bare TODO with a ticketed reference such as `TODO(#N): support express shipping`.
+  Fix: file a ticket and link it from the TODO.
 
   **Draft ticket**
-  Title: `Support express shipping in shippingCents`
-  Body: An untracked TODO at `shop/src/shipping.ts` line 3 asks for express-shipping support. No ticket currently tracks this work. Once filed, the TODO in the source should be updated to reference the ticket number, e.g. `TODO(#N): support express shipping`.
-  Files to: no tracker was found.
+  Title: Support express shipping in shippingCents
+  Body: `shippingCents` in `shop/src/shipping.ts` has an untracked TODO (line 3) to add express shipping. Currently the function supports only the standard zone-rate calculation. File a ticket, then update the TODO to reference it: `// TODO(#NNN): support express shipping`.
+  Files to: no tracker was found (the repo has no git remote), so this draft stays in the report.
 
 - `scripts/deploy.sh:7` - class 9 (TODO with no ticket)
   > `# TODO: retry the upload when the network drops`
-  Fix: file a ticket for retry logic and replace the bare TODO with a ticketed reference.
+  Fix: file a ticket and link it from the TODO.
 
   **Draft ticket**
-  Title: `Add retry logic to deploy upload on network failure`
-  Body: `scripts/deploy.sh` line 7 has an untracked TODO: "retry the upload when the network drops". The rsync step currently has no retry, so a transient network drop fails the entire deploy. Add retry logic (e.g. a loop with backoff) or use rsync's built-in `--checksum`/`--partial` flags with a wrapper that retries on non-zero exit.
-  Files to: no tracker was found.
+  Title: deploy.sh: retry rsync upload on network failure
+  Body: The deploy script's rsync call (line 9 of `scripts/deploy.sh`) has no retry logic. When the network drops mid-upload the deploy exits non-zero and the server may be left with a partially synced build. Add retry handling — a loop, `--timeout` with a wrapper, or a tool such as `rsync-retry` — so transient drops do not require a manual re-run. Located at `scripts/deploy.sh:7`.
+  Files to: no tracker was found (the repo has no git remote), so this draft stays in the report.
 
 ### ADR
 
-- `shop/src/shipping.ts:9` - class 5 (records a decision)
-  > ```
-  > // We chose a static zone table over the carrier's rate API because the API
-  > // took two seconds per call and blocked checkout, and rates change once a year.
-  > ```
-  Fix: move into an ADR and replace with a one-line pointer.
+- `shop/src/shipping.ts:9-10` - class 5 (records a decision)
+  > `// We chose a static zone table over the carrier's rate API because the API`
+  > `// took two seconds per call and blocked checkout, and rates change once a year.`
+  Fix: move into an ADR and replace the comment with a one-line pointer.
 
   **Draft ADR** — `docs/adr/0001-static-zone-rate-table.md` (waiting: `docs/adr/` does not exist)
   ```md
-  # Static zone rate table
+  # Static zone rate table over carrier rate API
 
   We chose a static zone table over the carrier's rate API because the API took two seconds per call and blocked checkout, and rates change once a year.
   ```
@@ -123,3 +113,8 @@ Whole repo, 10 files read, 15 findings.
 ---
 
 Report only: no source files were changed.
+Reply "yes" to apply the 10 trivial fixes, or name the ones to apply.
+
+No tracker was found, so the 3 ticket drafts stay in the report.
+1 ADR would be written to `docs/adr/0001-static-zone-rate-table.md`; a yes to it creates the file and replaces the decision comment with its pointer.
+Create `docs/adr/` for these ADRs?
