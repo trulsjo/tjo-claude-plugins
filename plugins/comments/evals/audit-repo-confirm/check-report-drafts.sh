@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Refuses a recorded take whose filed report (the last Write to .scratch/*.md in the history) leaves out
-# what the drafts must carry: a "Files to:" line for every finding under "### Ticket", the ADR draft's
+# what the drafts must carry: exactly one "Files to:" line in each finding's own part of "### Ticket"
+# (from its bullet to the next finding's), the ADR draft's
 # "waiting" status under "### ADR" (the fixture has no docs/adr/), and the two offer lines,
 # "No tracker was found, so the N ticket drafts stay in the report." with N the ticket count, and
 # "Create docs/adr/ for these ADRs?", in the filed report or in the take's final chat summary (the
@@ -28,12 +29,16 @@ def section(name):
     return m.group(1) if m else ""
 missing = []
 tickets = section("Ticket")
-n_tickets = len(re.findall(r"^\s*[-*]\s+`[^`]+:\d+(?:-\d+)?`", tickets, re.M))
-n_files_to = len(re.findall(r"^\s*(\*\*)?Files to:", tickets, re.M))
+finding = re.compile(r"^\s*[-*]\s+`([^`]+:\d+(?:-\d+)?)`", re.M)
+starts = [(m.start(), m.group(1)) for m in finding.finditer(tickets)]
+n_tickets = len(starts)
 if n_tickets == 0:
     missing.append("ticket findings under ### Ticket")
-elif n_files_to < n_tickets:
-    missing.append(f"a Files to: line for each ticket draft ({n_files_to} for {n_tickets} tickets)")
+for k, (at, where) in enumerate(starts):
+    part = tickets[at:starts[k + 1][0] if k + 1 < n_tickets else len(tickets)]
+    n = len(re.findall(r"^\s*(\*\*)?Files to:", part, re.M))
+    if n != 1:
+        missing.append(f"exactly one Files to: line in the ticket draft for {where} ({n} there)")
 if not re.search(r"\bwaiting\b", section("ADR"), re.I):
     missing.append("the ADR draft's waiting status")
 offer_text = report + "\n" + summary
