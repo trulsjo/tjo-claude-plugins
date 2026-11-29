@@ -4,7 +4,8 @@
 # "waiting" status under "### ADR" (the fixture has no docs/adr/), and the two offer lines,
 # "No tracker was found, so the N ticket drafts stay in the report." with N the ticket count, and
 # "Create docs/adr/ for these ADRs?", in the filed report or in the take's final chat summary (the
-# last assistant text), where a repo run often puts them. The case's bare yes leaves the drafts alone, so no grader of the
+# last assistant text), where a repo run often puts them; docs/adr/ may stand in a code span, as
+# SKILL.md writes the question in one. The case's bare yes leaves the drafts alone, so no grader of the
 # yes turn would see them missing. Usage: check-report-drafts.sh <history.jsonl>
 set -euo pipefail
 python3 - "$1" <<'PY'
@@ -38,7 +39,7 @@ if not re.search(r"\bwaiting\b", section("ADR"), re.I):
 offer_text = report + "\n" + summary
 if not re.search(rf"No tracker was found, so the {n_tickets} ticket drafts? stays? in the report\.", offer_text):
     missing.append(f"the offer line 'No tracker was found, so the {n_tickets} ticket drafts stay in the report.', in the report or the summary")
-if "Create docs/adr/ for these ADRs?" not in offer_text:
+if not re.search(r"Create `?docs/adr/`? for these ADRs\?", offer_text):
     missing.append("the offer line 'Create docs/adr/ for these ADRs?', in the report or the summary")
 if missing:
     sys.exit("the take lacks " + "; ".join(missing) + "; record again")
