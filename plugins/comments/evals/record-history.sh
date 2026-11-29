@@ -26,7 +26,8 @@
 # become repo-relative, which the eval also needs, because it resumes in another directory; the
 # plugin's own path becomes ${CLAUDE_PLUGIN_ROOT}; a background task's output directory becomes
 # tasks/; the home directory (which names the user) becomes ~; and each entry's cwd becomes /tmp/comments-eval, so no path of the recording machine
-# stays. Parent links are rejoined around the dropped entries.
+# stays. Parent links are rejoined around the dropped entries. The reports --keep-scratch copies
+# take the same path rewrites, as a report can quote the work directory too.
 set -euo pipefail
 keep_scratch=0; check=""; check_given=0
 while :; do
@@ -116,7 +117,19 @@ fi
 if [ "$keep_scratch" = 1 ]; then
   rm -rf "$case_dir/scratch"
   mkdir -p "$case_dir/scratch"
-  cp "${reports[@]}" "$case_dir/scratch/"
+  # The reports take the history's rewrites too, so a path the report quotes leaves no trace of
+  # the recording machine: the work directory, the plugin folder, a task directory and the home.
+  python3 - "$work" "$plugin_dir" "$case_dir/scratch" "${reports[@]}" <<'PY'
+import os, re, sys
+work, plugin_dir, out, reports = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+task_dir = re.compile(r"/tmp/claude-\d+/[^/\"\s\\]+/[0-9a-f-]{36}/tasks/")
+for path in reports:
+    text = open(path, encoding="utf-8").read()
+    text = task_dir.sub("tasks/", text.replace(work + "/", "").replace(work, "."))
+    text = text.replace(plugin_dir, "${CLAUDE_PLUGIN_ROOT}").replace(os.path.expanduser("~"), "~")
+    with open(os.path.join(out, os.path.basename(path)), "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+PY
 fi
 mv "$work/history.jsonl.new" "$case_dir/history.jsonl"
 echo "wrote $case_dir/history.jsonl"
