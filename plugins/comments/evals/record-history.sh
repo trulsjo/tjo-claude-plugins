@@ -9,7 +9,8 @@
 # the tools are the ones that turn may use. --keep-scratch copies the reports the turn filed under
 # .scratch/ into <case-dir>/scratch/, for a scaffold that puts them back. --check runs <script>,
 # relative to <case-dir>, on the filtered history before anything is replaced: when it exits
-# non-zero, the take is refused and the case's history and reports stay as they were.
+# non-zero, the take is refused and the case's history and reports stay as they were. An empty
+# --check, or one naming no file in <case-dir>, is refused before the scaffold or claude runs.
 # Uses your Claude Code login (claude -p, model claude-sonnet-4-6); run it from WSL2 or Linux.
 #
 # Privacy: the repo is public, and a raw transcript carries account data: ids, the account's
@@ -27,16 +28,19 @@
 # tasks/; the home directory (which names the user) becomes ~; and each entry's cwd becomes /tmp/comments-eval, so no path of the recording machine
 # stays. Parent links are rejoined around the dropped entries.
 set -euo pipefail
-keep_scratch=0; check=""
+keep_scratch=0; check=""; check_given=0
 while :; do
   case "${1:-}" in
     --keep-scratch) keep_scratch=1; shift ;;
-    --check) [ "$#" -ge 2 ] || { echo "--check needs a script" >&2; exit 2; }; check="$2"; shift 2 ;;
+    --check) [ "$#" -ge 2 ] || { echo "--check needs a script" >&2; exit 2; }; check="$2"; check_given=1; shift 2 ;;
     *) break ;;
   esac
 done
 [ "$#" -ge 4 ] || { echo "usage: $0 [--keep-scratch] [--check <script>] <case-dir> <scaffold> <prompt> <tool>..." >&2; exit 2; }
 case_dir="$(cd "$1" && pwd)"; scaffold="$2"; prompt="$3"; shift 3
+if [ "$check_given" = 1 ] && { [ -z "$check" ] || [ ! -f "$case_dir/$check" ]; }; then
+  echo "--check names no script in $case_dir: '${check}'; nothing recorded" >&2; exit 2
+fi
 plugin_dir="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d "/tmp/$(basename "$case_dir").XXXXXX")"
 trap 'rm -rf "$work"' EXIT
