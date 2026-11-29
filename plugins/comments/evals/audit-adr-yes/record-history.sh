@@ -4,6 +4,6 @@
 # checks that turn). The case then says yes to the ADRs as the next turn.
 set -euo pipefail
 case_dir="$(dirname "$0")"
-exec bash "$case_dir/../record-history.sh" "$case_dir" scaffold.sh \
+exec bash "$case_dir/../record-history.sh" --check check-adr-path.sh "$case_dir" scaffold.sh \
   "Audit the comments in src/. Yes, write the ADRs you draft and point the comments at them. Leave everything else in the report." \
   Read Glob Grep Skill

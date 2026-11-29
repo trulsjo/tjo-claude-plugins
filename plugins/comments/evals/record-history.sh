@@ -3,11 +3,13 @@
 # own prompt.md as the next turn. Each history case calls this from its record-history.sh; re-run
 # that after changing the skill or the rubric, since the history holds their text as it was.
 #
-#   record-history.sh [--keep-scratch] <case-dir> <scaffold> <prompt> <tool>...
+#   record-history.sh [--keep-scratch] [--check <script>] <case-dir> <scaffold> <prompt> <tool>...
 #
 # <scaffold> is the case's scaffold script, relative to <case-dir>; <prompt> is the first turn;
 # the tools are the ones that turn may use. --keep-scratch copies the reports the turn filed under
-# .scratch/ into <case-dir>/scratch/, for a scaffold that puts them back.
+# .scratch/ into <case-dir>/scratch/, for a scaffold that puts them back. --check runs <script>,
+# relative to <case-dir>, on the filtered history before anything is replaced: when it exits
+# non-zero, the take is refused and the case's history and reports stay as they were.
 # Uses your Claude Code login (claude -p, model claude-sonnet-4-6); run it from WSL2 or Linux.
 #
 # Privacy: the repo is public, and a raw transcript carries account data: ids, the account's
@@ -25,9 +27,15 @@
 # tasks/; the home directory (which names the user) becomes ~; and each entry's cwd becomes /tmp/comments-eval, so no path of the recording machine
 # stays. Parent links are rejoined around the dropped entries.
 set -euo pipefail
-keep_scratch=0
-if [ "${1:-}" = "--keep-scratch" ]; then keep_scratch=1; shift; fi
-[ "$#" -ge 4 ] || { echo "usage: $0 [--keep-scratch] <case-dir> <scaffold> <prompt> <tool>..." >&2; exit 2; }
+keep_scratch=0; check=""
+while :; do
+  case "${1:-}" in
+    --keep-scratch) keep_scratch=1; shift ;;
+    --check) [ "$#" -ge 2 ] || { echo "--check needs a script" >&2; exit 2; }; check="$2"; shift 2 ;;
+    *) break ;;
+  esac
+done
+[ "$#" -ge 4 ] || { echo "usage: $0 [--keep-scratch] [--check <script>] <case-dir> <scaffold> <prompt> <tool>..." >&2; exit 2; }
 case_dir="$(cd "$1" && pwd)"; scaffold="$2"; prompt="$3"; shift 3
 plugin_dir="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d "/tmp/$(basename "$case_dir").XXXXXX")"
@@ -98,6 +106,9 @@ with open(dst, "w", encoding="utf-8") as out:
             e["parentUuid"] = kept_parent(e.get("parentUuid"))
             out.write(json.dumps(e, ensure_ascii=False) + "\n")
 PY
+if [ -n "$check" ]; then
+  bash "$case_dir/$check" "$work/history.jsonl.new" || { echo "$check refused the take; nothing written" >&2; exit 1; }
+fi
 if [ "$keep_scratch" = 1 ]; then
   rm -rf "$case_dir/scratch"
   mkdir -p "$case_dir/scratch"
