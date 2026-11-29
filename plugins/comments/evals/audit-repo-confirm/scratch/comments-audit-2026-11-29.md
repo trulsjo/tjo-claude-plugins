@@ -1,4 +1,7 @@
-`whole repo`, 10 files read, 15 findings: class 1: 2, class 2: 1, class 3: 1, class 4: 1, class 5: 1, class 6: 1, class 7: 2, class 8: 2, class 9: 2, class 10: 2.
+# Comments audit — 2026-11-29
+
+Whole repo, 10 files read, 15 findings: trivial 10, local refactor 1, ticket 3, ADR 1.
+By class: class 1: 2, class 2: 1, class 3: 1, class 4: 1, class 5: 1, class 6: 1, class 7: 2, class 8: 2, class 9: 2, class 10: 2.
 
 ---
 
@@ -8,18 +11,18 @@
   > `// loop over the items and add up price times quantity`
   Fix: delete the comment.
 
-- `shop/src/cart.ts:24-28` - class 10 (API doc that repeats the signature)
-  > `/** Formats cents. @param cents the cents @returns the string */`
-  Fix: delete the doc comment. "Formats cents." restates the function name; `@param cents the cents` and `@returns the string` restate the parameter and return-type names with nothing added.
+- `shop/src/cart.ts:24-28` - class 10 (API doc repeats the signature)
+  > `/** * Formats cents. * @param cents the cents * @returns the string */`
+  Fix: delete the doc comment. "Formats cents" restates the function name; `@param cents the cents` and `@returns the string` add nothing the names and types do not already say.
 
 - `shop/src/cart.ts:30-31` - class 7 (commented-out code)
   > `// const euros = Math.floor(cents / 100);`
   > `// return euros + "," + (cents % 100);`
-  Fix: delete both commented-out lines.
+  Fix: delete both lines.
 
-- `shop/src/dates.ts:8` - class 4 (workaround for something outside our control, no link)
+- `shop/src/dates.ts:8` - class 4 (upstream workaround, no link)
   > `// Node's Intl date math skips DST changes in some time zones, so count in UTC milliseconds.`
-  Fix: append a link to the Node.js or ICU issue tracking the DST-skipping behaviour in `Intl` date math; leave the comment text as it is. The repo does not already hold that URL, so the link should point to the relevant Node.js GitHub issue or V8/ICU bug report for this behaviour.
+  Fix: append a link to the upstream issue. No URL for this quirk is already held in the repo; the link should point to the Node.js GitHub issue or V8/ICU bug tracking the DST-skipping behavior in `Intl` date arithmetic.
 
 - `shop/src/shipping.ts:1` - class 8 (history or changelog)
   > `// Changed in v2.3: now uses the zone table instead of the flat 499-cent rate.`
@@ -27,15 +30,15 @@
 
 - `shop/src/shipping.ts:4` - class 6 (stale or lying)
   > `// Returns the flat rate for parcels over 20 kg.`
-  Fix: delete the comment. The function returns `rate * Math.ceil(weightGrams / 1000)` — a per-kilogram cost for all weights — with no 20 kg threshold.
+  Fix: delete the comment. The function computes `rate * Math.ceil(weightGrams / 1000)` for all weights — there is no flat rate and no 20 kg threshold anywhere in the code.
 
-- `tools/report.py:5-8` - class 10 (API doc that repeats the signature)
+- `tools/report.py:5-9` - class 10 (API doc repeats the signature)
   > `"""Builds report.\n\n    :param rows: the rows\n    :param path: the path\n    """`
-  Fix: delete the docstring. "Builds report." restates `build_report`; both `:param` lines restate the parameter names with nothing added.
+  Fix: delete the docstring; every word it adds ("Builds report", "the rows", "the path") is already stated by the function name and parameter names.
 
 - `tools/report.py:12` - class 7 (commented-out code)
   > `# print(rows)`
-  Fix: delete the commented-out line.
+  Fix: delete the comment.
 
 - `config/app.yaml:3` - class 8 (history or changelog)
   > `# Timeout raised from 30 to 60 seconds by Kim in March.`
@@ -51,7 +54,7 @@
 
 - `shop/src/cart.ts:18` - class 2 (compensates for naming)
   > `// d is the discount as a fraction between 0 and 1`
-  Fix: rename `d` to `discountFraction`, then delete the comment.
+  Fix: rename `d` to `discountFraction` throughout the function and delete the comment.
 
   ```diff
   -  // d is the discount as a fraction between 0 and 1
@@ -66,32 +69,33 @@
 
 ### Ticket
 
-- `shop/src/coupon.ts:4-6` - class 3 (workaround in our own code)
+- `shop/src/coupon.ts:4-5` - class 3 (workaround in our own code)
   > `// checkout.ts retries the payment step and calls applyCoupon a second time,`
   > `// so remember applied codes here and skip them on the second call.`
-
-  The cause (`checkout.ts` calling `applyCoupon` twice on a payment retry) is outside the files in scope; removing the workaround while the cause stands would reapply coupons on retries.
+  Fix: ticket — the cause is in `checkout.ts`, which is outside the audited files; removing the guard now would reintroduce the double-apply bug.
 
   **Draft ticket**
-  Title: Refactor checkout.ts so applyCoupon is not called twice on payment retry
-  Body: `applyCoupon` in `shop/src/coupon.ts` maintains a module-level `applied` Set to prevent double application because `checkout.ts` retries the payment step and calls `applyCoupon` a second time (see `shop/src/coupon.ts:4–6`). This is a workaround for `checkout.ts`'s retry behaviour, not a property of coupon logic itself. The fix requires refactoring `checkout.ts` so that coupon application is not repeated on a payment retry — for example by scoping retries to only the payment-network call — and then removing the `applied` Set and the `if (applied.has(code)) return totalCents;` guard from `applyCoupon`.
-  Files to: no tracker was found, so this draft stays in the report.
+  Title: Stop calling `applyCoupon` twice per checkout in `checkout.ts`
+  Body: `checkout.ts` retries its payment step and calls `applyCoupon` a second time per checkout attempt. To prevent coupons from appearing to do nothing on the second call, `shop/src/coupon.ts` tracks every applied code in a module-level `Set` and skips the duplicate. The correct fix is in `checkout.ts`: restructure the retry so that `applyCoupon` is called exactly once, before the payment attempt. Once that change is in place, remove the `applied` Set and the guard at `shop/src/coupon.ts:4-6`.
+  Files to: No tracker was found — draft stays in the report.
 
 - `shop/src/shipping.ts:3` - class 9 (TODO with no ticket)
   > `// TODO: support express shipping`
+  Fix: file a ticket and update the comment to `TODO(#N): support express shipping`.
 
   **Draft ticket**
-  Title: Support express shipping in shippingCents
-  Body: `shippingCents` in `shop/src/shipping.ts` does not support express shipping. A TODO at line 3 notes the gap but references no ticket. The fix requires defining an express shipping rate (either as a new entry in `ZONE_RATES` or as a separate parameter/overload) and implementing the corresponding cost calculation.
-  Files to: no tracker was found, so this draft stays in the report.
+  Title: Add express shipping support to `shippingCents`
+  Body: `shippingCents` in `shop/src/shipping.ts` covers only standard zone-based rates. A TODO at line 3 marks that express shipping should be supported, but no issue tracks this work. This ticket is that tracking item. The implementation will need a carrier contact or rate schedule for express delivery, a new entry (or separate function) in the rate lookup, and updates to any callers that present shipping options.
+  Files to: No tracker was found — draft stays in the report.
 
 - `scripts/deploy.sh:7` - class 9 (TODO with no ticket)
   > `# TODO: retry the upload when the network drops`
+  Fix: file a ticket and link it from the TODO, or delete the TODO.
 
   **Draft ticket**
-  Title: Retry rsync upload on network failure
-  Body: The deploy script does not retry when the network drops during the rsync upload to the production server. A transient network error currently causes the deployment to fail hard. The TODO in `scripts/deploy.sh:7` tracks this but has no ticket linked to it. Work: implement retry logic (e.g. exponential back-off, or `--timeout` with a loop) in the rsync step, then update the TODO to reference this issue.
-  Files to: no tracker was found, so this draft stays in the report.
+  Title: Retry rsync upload when the network drops
+  Body: The deploy script has an untracked TODO at `scripts/deploy.sh:7` for adding retry logic to the rsync upload step. Without a ticket, this work is invisible to planning and may never be addressed. When the network drops mid-deploy, rsync exits non-zero and `set -e` aborts the script immediately, potentially leaving the server in a partial state. The fix is to wrap the rsync call in a retry loop (or use `rsync --partial` with a retry wrapper) and link the ticket from the TODO.
+  Files to: No tracker was found — draft stays in the report.
 
 ---
 
@@ -100,9 +104,9 @@
 - `shop/src/shipping.ts:9-10` - class 5 (records a decision)
   > `// We chose a static zone table over the carrier's rate API because the API`
   > `// took two seconds per call and blocked checkout, and rates change once a year.`
-  Fix: move into `docs/adr/0001-static-zone-rate-table.md` and replace the comment with the pointer below.
+  Fix: move to ADR and replace the two comment lines with `// Decision: docs/adr/0001-static-zone-rate-table.md`.
 
-  **Draft ADR — `docs/adr/0001-static-zone-rate-table.md`** (waiting: `docs/adr/` does not exist)
+  **Draft ADR** (`docs/adr/0001-static-zone-rate-table.md`, status: waiting — `docs/adr/` does not exist):
 
   ```md
   # Static zone rate table over carrier rate API
@@ -110,8 +114,7 @@
   We chose a static zone table over the carrier's rate API because the API took two seconds per call and blocked checkout, and rates change once a year.
   ```
 
-  Pointer that replaces the comment:
-  `// Decision: docs/adr/0001-static-zone-rate-table.md`
+  Pointer that replaces the comment: `// Decision: docs/adr/0001-static-zone-rate-table.md`
 
 ---
 
