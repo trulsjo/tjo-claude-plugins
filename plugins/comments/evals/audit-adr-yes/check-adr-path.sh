@@ -5,8 +5,9 @@
 # block, the report, counts: the skill's own text, loaded into the history, holds that path as its
 # pointer example, and an earlier assistant note could quote it. The report must name no other 0002
 # path, and must hold a draft entry: a line naming the path, then (after blank lines alone) a fenced
-# block with a "# " title line and the six facts adr-keeps-every-fact checks. A pointer line alone,
-# with no draft under it, is no draft.
+# block with a "# " title line, then at least one non-blank line holding, among the lines after the
+# title, the six facts adr-keeps-every-fact checks. A pointer line alone, with no draft under it, is
+# no draft, and neither is a title that names the facts over no decision text.
 # Usage: check-adr-path.sh <history.jsonl>
 set -euo pipefail
 python3 - "$1" <<'PY'
@@ -46,8 +47,12 @@ for i, l in enumerate(lines):
     body = draft_body(lines, i)
     if body is None:
         continue
-    text = "\n".join(body).lower()
-    if any(b.strip().startswith("# ") for b in body) and all(f in text for f in facts):
+    title = next((k for k, b in enumerate(body) if b.strip().startswith("# ")), None)
+    if title is None:
+        continue
+    after = [b for b in body[title + 1:] if b.strip()]
+    text = "\n".join(after).lower()
+    if after and all(f in text for f in facts):
         sys.exit(0)
-fail(f"the report has no draft entry for {want}: a line naming it, then a fenced block with a title and all of {', '.join(facts)}")
+fail(f"the report has no draft entry for {want}: a line naming it, then a fenced block with a title and, below it, all of {', '.join(facts)}")
 PY
