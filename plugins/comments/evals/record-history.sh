@@ -115,11 +115,12 @@ if [ -n "$check" ]; then
   bash "$case_dir/$check" "$work/history.jsonl.new" || { echo "$check refused the take; nothing written" >&2; exit 1; }
 fi
 if [ "$keep_scratch" = 1 ]; then
-  rm -rf "$case_dir/scratch"
-  mkdir -p "$case_dir/scratch"
   # The reports take the history's rewrites too, so a path the report quotes leaves no trace of
   # the recording machine: the work directory, the plugin folder, a task directory and the home.
-  python3 - "$work" "$plugin_dir" "$case_dir/scratch" "${reports[@]}" <<'PY'
+  # They are written into the work directory first: the case's scratch/ and history are replaced
+  # only once every report is, so a rewrite that fails leaves the case as it was.
+  mkdir "$work/scratch.new"
+  python3 - "$work" "$plugin_dir" "$work/scratch.new" "${reports[@]}" <<'PY'
 import os, re, sys
 work, plugin_dir, out, reports = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
 task_dir = re.compile(r"/tmp/claude-\d+/[^/\"\s\\]+/[0-9a-f-]{36}/tasks/")
@@ -130,6 +131,8 @@ for path in reports:
     with open(os.path.join(out, os.path.basename(path)), "w", encoding="utf-8", newline="") as f:
         f.write(text)
 PY
+  rm -rf "$case_dir/scratch"
+  mv "$work/scratch.new" "$case_dir/scratch"
 fi
 mv "$work/history.jsonl.new" "$case_dir/history.jsonl"
 echo "wrote $case_dir/history.jsonl"
