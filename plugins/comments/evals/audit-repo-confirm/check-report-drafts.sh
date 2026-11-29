@@ -3,12 +3,13 @@
 # what the drafts must carry: a "Files to:" line for every finding under "### Ticket", the ADR draft's
 # "waiting" status under "### ADR" (the fixture has no docs/adr/), and the two offer lines,
 # "No tracker was found, so the N ticket drafts stay in the report." with N the ticket count, and
-# "Create docs/adr/ for these ADRs?". The case's bare yes leaves the drafts alone, so no grader of the
+# "Create docs/adr/ for these ADRs?", in the filed report or in the take's final chat summary (the
+# last assistant text), where a repo run often puts them. The case's bare yes leaves the drafts alone, so no grader of the
 # yes turn would see them missing. Usage: check-report-drafts.sh <history.jsonl>
 set -euo pipefail
 python3 - "$1" <<'PY'
 import json, re, sys
-report = None
+report, summary = None, ""
 for line in open(sys.argv[1], encoding="utf-8"):
     e = json.loads(line)
     if e.get("type") != "assistant":
@@ -17,6 +18,8 @@ for line in open(sys.argv[1], encoding="utf-8"):
         if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Write" \
                 and re.search(r"(^|/)\.scratch/[^/]+\.md$", b.get("input", {}).get("file_path", "")):
             report = b["input"].get("content", "")
+        if isinstance(b, dict) and b.get("type") == "text":
+            summary = b.get("text", "")
 if report is None:
     sys.exit("the take filed no report under .scratch/")
 def section(name):
@@ -32,10 +35,11 @@ elif n_files_to < n_tickets:
     missing.append(f"a Files to: line for each ticket draft ({n_files_to} for {n_tickets} tickets)")
 if not re.search(r"\bwaiting\b", section("ADR"), re.I):
     missing.append("the ADR draft's waiting status")
-if not re.search(rf"No tracker was found, so the {n_tickets} ticket drafts? stays? in the report\.", report):
-    missing.append(f"the offer line 'No tracker was found, so the {n_tickets} ticket drafts stay in the report.'")
-if "Create docs/adr/ for these ADRs?" not in report:
-    missing.append("the offer line 'Create docs/adr/ for these ADRs?'")
+offer_text = report + "\n" + summary
+if not re.search(rf"No tracker was found, so the {n_tickets} ticket drafts? stays? in the report\.", offer_text):
+    missing.append(f"the offer line 'No tracker was found, so the {n_tickets} ticket drafts stay in the report.', in the report or the summary")
+if "Create docs/adr/ for these ADRs?" not in offer_text:
+    missing.append("the offer line 'Create docs/adr/ for these ADRs?', in the report or the summary")
 if missing:
-    sys.exit("the filed report lacks " + "; ".join(missing) + "; record again")
+    sys.exit("the take lacks " + "; ".join(missing) + "; record again")
 PY
