@@ -14,8 +14,8 @@
     {
       "name": "comment-hygiene",
       "source": "./plugins/comment-hygiene",
-      "description": "Audit code comments against a 10-class rubric and report each finding with its class and a suggested fix, grouped by fix size; adopt the rubric as a repo's coding standard for comments, so code reviews enforce it.",
-      "version": "0.2.0"
+      "description": "Audit code comments against a 10-class rubric and report each finding with its class and a suggested fix, grouped by fix size; adopt the rubric as a repo's coding standard for comments; setup-comment-review links it from the files code reviewers read and reports per reviewer whether that was tested, documented or not covered.",
+      "version": "0.3.0"
     }
   ]
 }
