@@ -19,7 +19,7 @@ It never suggests installing a plugin or any other tool. A reviewer that is not 
 
 4. **Check what each reviewer reads.** Read `docs/agents/comment-standards.md`, `CLAUDE.md`, `AGENTS.md` and `CODING_STANDARDS.md` where they exist, with Read or Glob. A file **reaches** the standard when the doc exists and the file mentions `docs/agents/comment-standards.md`. For each reviewer in use, apply its hook from the table: when the hook reaches the standard, the reviewer gets the table's status; otherwise it is **not covered**. Done when every reviewer in use has a status.
 
-5. **Plan the links.** Read each of the [files reviewers read](#files-reviewers-read) that exists. Every existing one is planned the same way, whichever reviewers are in use; a file that is missing is left alone. Per file, the first row that fits:
+5. **Plan the links.** Read each of the [files reviewers read](#files-reviewers-read) that exists. Every existing one is planned the same way, whichever reviewers are in use. A file that is missing is not planned as an edit: it is listed under [missing files](#missing-files), with who reads it and what creating it changes, and created only when the user names it. Per existing file, the first row that fits:
 
    | File state | Plan |
    |---|---|
@@ -30,9 +30,9 @@ It never suggests installing a plugin or any other tool. A reviewer that is not 
 
    When the doc is missing, plan no edits: a link to a missing doc reaches nothing. Done when every existing file has one plan row.
 
-6. **Report and show the plan** in chat, in the [format](#report), and end the turn: with a planned edit, the last line asks whether to apply them; with none, say there is nothing to change and ask nothing. Write nothing in this turn. A yes in the request itself is not a yes to the plan, since the user has not seen it. Done when every reviewer in the table appears once, either with a status or as skipped, and every planned edit is shown with its file, heading and line.
+6. **Report and show the plan** in chat, in the [format](#report), and end the turn: with a planned edit, the last line asks whether to apply them; with none, say there is nothing to change and ask nothing. With a missing file, the last line also says that a bare yes creates none of them and that the user names each one to create. Write nothing in this turn. A yes in the request itself is not a yes to the plan, since the user has not seen it. Done when every reviewer in the table appears once, either with a status or as skipped, every planned edit is shown with its file, heading and line, and every missing file is listed with who reads it and what creating it changes.
 
-7. **After a yes, apply the plan.** Edit only the files the plan names, in the way it names, with the Edit tool alone: never Write over a file, and never a shell command. To add under an existing heading, the Edit's `old_string` is that section's last non-blank line plus enough lines to make it unique, and the `new_string` is the same lines with the entry after them. To append, the `old_string` is the file's last lines, as many as make it occur once, and the `new_string` is those lines, a blank line, the heading, a blank line and the entry. Every other line stays as it was. Never remove or move an entry, also one for a reviewer that is not in use. Then report per file `edited`, `unchanged` (already linked), `skipped` (imports `CLAUDE.md`) or `missing`. Done when every planned file mentions the doc on exactly one line, under its heading.
+7. **After a yes, apply the plan.** Edit only the files the plan names, in the way it names, with the Edit tool alone: never Write over a file, and never a shell command. To add under an existing heading, the Edit's `old_string` is that section's last non-blank line plus enough lines to make it unique, and the `new_string` is the same lines with the entry after them. To append, the `old_string` is the file's last lines, as many as make it occur once, and the `new_string` is those lines, a blank line, the heading, a blank line and the entry. Every other line stays as it was. Never remove or move an entry, also one for a reviewer that is not in use. A yes covers these edits to existing files only: create a missing file only when the user's reply names it (`yes, and create REVIEW.md`, or a reply naming the file alone), and no other. Create each named file with the Write tool, the one use of Write here, holding the file's heading as `## <heading>`, a blank line and the entry. Then report per file `edited`, `created`, `unchanged` (already linked), `skipped` (imports `CLAUDE.md`) or `missing`. Done when every planned file and every named file mentions the doc on exactly one line, under its heading, and no unnamed missing file exists.
 
 ## Files reviewers read
 
@@ -44,6 +44,17 @@ It never suggests installing a plugin or any other tool. A reviewer that is not 
 | `REVIEW.md` | `## Coding standards` |
 
 `CLAUDE.md` is linked by `/comment-hygiene:adopt-comment-standard`, not by this skill.
+
+## Missing files
+
+List each missing file with these two facts, in the [format](#report):
+
+| File | Read by | What creating it changes |
+|---|---|---|
+| `AGENTS.md` | Codex; Compound Engineering when there is no `CODING_STANDARDS.md` | Codex gets the standard from it. Not needed in the Codex test of 2026-11-22: Codex reported the planted comments with no `AGENTS.md`. Recommended only where it already exists. |
+| `CODING_STANDARDS.md` | Compound Engineering | Once it exists, Compound Engineering's review stops using `CLAUDE.md` and `AGENTS.md` as criteria for the files it governs. |
+| `CONTRIBUTING.md` | none of the [reviewers](#reviewers) is known to read it (untested) | Contributors who read it see the standard; no reviewer's coverage changes. |
+| `REVIEW.md` | none of the [reviewers](#reviewers) is known to read it; the built-in `/code-review` does not | Contributors who read it see the standard; no reviewer's coverage changes. |
 
 ## Entry
 
@@ -85,9 +96,12 @@ Skipped (not installed): <reviewers not in use, comma-separated, or "none">
 Planned edits:
 - <file>: add the entry under <heading> (<"existing heading" | "new heading, appended">)
   <the lines to add, in a fenced block>
-Left alone: <file> (<already links the doc | imports CLAUDE.md only | missing>), ...
+Left alone: <file> (<already links the doc: done | imports CLAUDE.md only>), ...
 
-Apply these edits?
+Missing, created only if you name it:
+- <file>: read by <readers>. Creating it: <what it changes>.
+
+Apply these edits? A bare yes creates none of the missing files; name each one to create.
 ```
 
-With no planned edit, put `No edits needed.` in place of the planned edits and the question. When the doc is missing, every reviewer is not covered; say that `/comment-hygiene:adopt-comment-standard` puts it in place.
+With no planned edit, put `No edits needed.` in place of the planned edits and the question; with a missing file, end with `Name a missing file to create it.` instead. Leave out the `Missing` part when no file is missing. When the doc is missing, every reviewer is not covered; say that `/comment-hygiene:adopt-comment-standard` puts it in place.
