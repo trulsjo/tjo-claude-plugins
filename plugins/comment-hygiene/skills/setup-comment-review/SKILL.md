@@ -5,7 +5,7 @@ description: Connect the repo's code reviewers to the comment standard - find th
 
 # setup-comment-review
 
-Finds the **reviewers** in use and reports, per reviewer, whether the comment standard at `docs/agents/comment-standards.md` reaches it: **tested**, **documented** or **not covered**. Reviewers that are not installed are listed as **skipped**. It then shows the **plan**: the link line it would add to each existing file that reviewers read. Nothing is written until the user says yes to that plan.
+Finds the **reviewers** in use and reports, per reviewer, whether the comment standard at `docs/agents/comment-standards.md` reaches it: **tested**, **documented** or **not covered**. Reviewers that are not installed are listed as **skipped**. It then shows the **plan**: first a run of `/comment-hygiene:adopt-comment-standard` when the [comment standard](#comment-standard) needs one, then the link line it would add to each existing file that reviewers read. Nothing is written until the user says yes to that plan.
 
 It never suggests installing a plugin or any other tool. A reviewer that is not installed is only listed as skipped; do not recommend it, and do not use the word "install" about plugins in the answer.
 
@@ -19,7 +19,7 @@ It never suggests installing a plugin or any other tool. A reviewer that is not 
 
 4. **Check what each reviewer reads.** Read `docs/agents/comment-standards.md`, `CLAUDE.md`, `AGENTS.md` and `CODING_STANDARDS.md` where they exist, with Read or Glob. A file **reaches** the standard when the doc exists and the file mentions `docs/agents/comment-standards.md`. For each reviewer in use, apply its hook from the table: when the hook reaches the standard, the reviewer gets the table's status; otherwise it is **not covered**. Done when every reviewer in use has a status.
 
-5. **Plan the links.** Read each of the [files reviewers read](#files-reviewers-read) that exists. Every existing one is planned the same way, whichever reviewers are in use; a file that is missing is left alone. Per file, the first row that fits:
+5. **Plan the links.** First plan the doc as [Comment standard](#comment-standard) says; when it plans a run of `adopt-comment-standard`, that run is the plan's first line. Then read each of the [files reviewers read](#files-reviewers-read) that exists. Every existing one is planned the same way, whichever reviewers are in use; a file that is missing is left alone. Per file, the first row that fits:
 
    | File state | Plan |
    |---|---|
@@ -28,11 +28,11 @@ It never suggests installing a plugin or any other tool. A reviewer that is not 
    | has the file's heading (its text, any level, any case) | add the [entry](#entry) as the last line of that heading's section |
    | has no such heading | append `## <heading>` and the entry after the file's last line |
 
-   When the doc is missing, plan no edits: a link to a missing doc reaches nothing. Done when every existing file has one plan row.
+   Done when the doc has its plan row and every existing file has one plan row.
 
 6. **Report and show the plan** in chat, in the [format](#report), and end the turn: with a planned edit, the last line asks whether to apply them; with none, say there is nothing to change and ask nothing. Write nothing in this turn. A yes in the request itself is not a yes to the plan, since the user has not seen it. Done when every reviewer in the table appears once, either with a status or as skipped, and every planned edit is shown with its file, heading and line.
 
-7. **After a yes, apply the plan.** Edit only the files the plan names, in the way it names, with the Edit tool alone: never Write over a file, and never a shell command. To add under an existing heading, the Edit's `old_string` is that section's last non-blank line plus enough lines to make it unique, and the `new_string` is the same lines with the entry after them. To append, the `old_string` is the file's last lines, as many as make it occur once, and the `new_string` is those lines, a blank line, the heading, a blank line and the entry. Every other line stays as it was. Never remove or move an entry, also one for a reviewer that is not in use. Then report per file `edited`, `unchanged` (already linked), `skipped` (imports `CLAUDE.md`) or `missing`. Done when every planned file mentions the doc on exactly one line, under its heading.
+7. **After a yes, apply the plan.** When the plan runs `adopt-comment-standard`, call it with the Skill tool (`comment-hygiene:adopt-comment-standard`) before any other edit, and let it write the doc and `CLAUDE.md` by its own steps. The yes covers those two files, also when they have to be created, and on a doc with no stamp it answers the question `adopt-comment-standard` would ask. Then edit only the files the plan names, in the way it names, with the Edit tool alone: never Write over a file, and never a shell command. To add under an existing heading, the Edit's `old_string` is that section's last non-blank line plus enough lines to make it unique, and the `new_string` is the same lines with the entry after them. To append, the `old_string` is the file's last lines, as many as make it occur once, and the `new_string` is those lines, a blank line, the heading, a blank line and the entry. Every other line stays as it was. Never remove or move an entry, also one for a reviewer that is not in use. Then report per file `edited`, `unchanged` (already linked), `skipped` (imports `CLAUDE.md`) or `missing`. Done when every planned file mentions the doc on exactly one line, under its heading.
 
 ## Files reviewers read
 
@@ -44,6 +44,18 @@ It never suggests installing a plugin or any other tool. A reviewer that is not 
 | `REVIEW.md` | `## Coding standards` |
 
 `CLAUDE.md` is linked by `/comment-hygiene:adopt-comment-standard`, not by this skill.
+
+## Comment standard
+
+The doc and its `CLAUDE.md` entry belong to `/comment-hygiene:adopt-comment-standard`: this skill only decides whether to run it, and never writes either file itself. Take the doc's version from its stamp, the first line, as `adopt-comment-standard` reads it (a stamp under the plugin's old name, `comments:adopt`, counts), and the plugin's version from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`. The first row that fits:
+
+| Doc state | Plan |
+|---|---|
+| missing, or older than the plugin | run `adopt-comment-standard` |
+| same version, and `CLAUDE.md` is missing or does not mention `docs/agents/comment-standards.md` | run `adopt-comment-standard` |
+| same version, linked from `CLAUDE.md` | nothing to do |
+| newer than the plugin | leave it; say the doc is newer than the plugin, and go on with the links |
+| no stamp | ask in the plan whether to replace it with the plugin's standard; on a yes, run `adopt-comment-standard`; on a no, keep it and go on with the links |
 
 ## Entry
 
@@ -83,6 +95,7 @@ Skipped (not installed): <reviewers not in use, comma-separated, or "none">
 /code-review ultra: no documented hook.
 
 Planned edits:
+- /comment-hygiene:adopt-comment-standard, run first: <the doc created | the doc updated from <old version> to <version>, `## Local rules` kept | the doc left as it is>; <the entry added to CLAUDE.md | CLAUDE.md already links the doc>
 - <file>: add the entry under <heading> (<"existing heading" | "new heading, appended">)
   <the lines to add, in a fenced block>
 Left alone: <file> (<already links the doc | imports CLAUDE.md only | missing>), ...
@@ -90,4 +103,4 @@ Left alone: <file> (<already links the doc | imports CLAUDE.md only | missing>),
 Apply these edits?
 ```
 
-With no planned edit, put `No edits needed.` in place of the planned edits and the question. When the doc is missing, every reviewer is not covered; say that `/comment-hygiene:adopt-comment-standard` puts it in place.
+Leave out the `adopt-comment-standard` line when the plan does not run it. With a doc newer than the plugin, say so under the first line. With a doc that has no stamp, the question also asks whether to replace that doc with the plugin's standard. With no planned edit, put `No edits needed.` in place of the planned edits and the question. Statuses are those of the repo as it is now: with the doc missing, every reviewer is not covered until the plan is applied.
