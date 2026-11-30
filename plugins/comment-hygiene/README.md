@@ -7,7 +7,9 @@ Finds the code comments that do not earn their place and says what to do about e
   local refactor, ticket, ADR). It applies the trivial fixes only after a "yes" or with `--fix`, and
   files its drafted tickets or writes its drafted ADRs only after a yes to them.
 - **`adopt-comment-standard`** - installs the rubric in a repo as its coding standard for comments, at
-  `docs/agents/comment-standards.md`, and links it from CLAUDE.md, so code reviews enforce it.
+  `docs/agents/comment-standards.md`, and links it from CLAUDE.md. Which code reviewers then apply
+  it was measured for some and read from the source for others: see the
+  [support table](#reviewer-support).
 - **`setup-comment-review`** - finds the code reviewers in use and reports, per reviewer, whether
   the comment standard reaches it: tested, documented or not covered. After a yes, it links the
   standard from the existing files that reviewers read.
@@ -115,7 +117,8 @@ Ask "make code reviews check comments", or run `/comment-hygiene:setup-comment-r
 repo root. It finds the reviewers in use:
 
 - the enabled plugins in `claude plugin list --json` (a disabled plugin counts as not installed),
-- Codex, when `codex` is on `PATH`,
+- Codex, when `command -v codex codex.exe` finds it under either name (in WSL2 the Windows
+  Codex is found only as `codex.exe`); the detection check takes Codex the same way,
 - the built-in `/code-review`, always.
 
 When the plugin list cannot be read (no Bash, the command is not found or fails, the output is not
@@ -125,19 +128,31 @@ For each reviewer in use it checks the file that reviewer reads and reports one 
 a run with the standard linked from that file reported the planted comment. **documented**: the
 reviewer's source says it reads that file, and it was not run. **not covered**: the file does not
 mention `docs/agents/comment-standards.md`, or the doc is missing. Reviewers that are not installed
-are listed as skipped. The statuses come from the measurements of 2026-11-22 (Claude Code 2.1.330,
-Codex 0.171.0) in [the spec](https://github.com/trulsjo/tjo-claude-plugins/issues/26):
+are listed as skipped. The statuses are those of the [support table](#reviewer-support). The skill
+suggests no plugin to install.
 
-| Reviewer | Reads | Status when the file mentions the doc |
-|---|---|---|
-| `mattpocock-skills:code-review` | its standards search | tested |
-| `code-review:code-review` | `CLAUDE.md` | tested |
-| Built-in `/code-review` (local) | `CLAUDE.md`, not `REVIEW.md` | tested |
-| Codex | `AGENTS.md` | tested |
-| `pr-review-toolkit`, `feature-dev`, ECC (PR mode) | `CLAUDE.md` | documented |
-| Compound Engineering | `CODING_STANDARDS.md` when it exists, else `CLAUDE.md` or `AGENTS.md` | documented |
+### Reviewer support
 
-`/code-review ultra` has no documented hook. The skill suggests no plugin to install.
+The survey behind the statuses, from the measurements and source reads of 2026-11-22 (Claude
+Code 2.1.330, Codex 0.171.0) in [the spec](https://github.com/trulsjo/tjo-claude-plugins/issues/26),
+and the release checks of 2026-11-30 (Claude Code 2.1.332). The plugin ids were checked against
+each plugin's marketplace on 2026-11-30.
+
+| Reviewer | Plugin id | Hook: the file it reads the standard from | Status | Date |
+|---|---|---|---|---|
+| `mattpocock-skills:code-review` | `mattpocock-skills@mattpocock` | its standards search finds the doc | tested: reported the planted comment, citing the doc, in the [integration check](#code-review-integration-check) | 2026-11-30 |
+| `code-review:code-review` | `code-review@claude-plugins-official` | `CLAUDE.md` | tested: 3 of 3 runs on each of two paths; integration check | 2026-11-22, 2026-11-30 |
+| Built-in `/code-review` (local) | none, always in use | `CLAUDE.md`; it does not read `REVIEW.md` | tested: cited the doc in 2 of 3 runs; integration check | 2026-11-22, 2026-11-30 |
+| Codex (`codex review`) | none, `codex` or `codex.exe` on `PATH` | `AGENTS.md` | tested: 3 of 3 runs with and without `AGENTS.md`, with `mattpocock-skills` installed in Codex | 2026-11-22 |
+| `pr-review-toolkit` | `pr-review-toolkit@claude-plugins-official` | `CLAUDE.md` | documented: source read, not run | 2026-11-22 |
+| `feature-dev` | `feature-dev@claude-plugins-official` | `CLAUDE.md` | documented: source read, not run | 2026-11-22 |
+| ECC (PR mode) | `ecc@ecc`, formerly `everything-claude-code` | `CLAUDE.md` | documented: source read, not run | 2026-11-22 |
+| Compound Engineering | `compound-engineering@compound-engineering-plugin` | `CODING_STANDARDS.md` when it exists, else `CLAUDE.md` or `AGENTS.md` | documented: source read, not run | 2026-11-22 |
+| `/code-review ultra` | none | no documented hook | not covered: no file can be said to reach it | 2026-11-22 |
+
+Left out of the survey: CodeRabbit, Greptile, Qodo and the managed GitHub Code Review. The skill
+writes no vendor config for them (such as `.coderabbit.yaml` or `.greptile/`) and does not list
+them.
 
 It then shows the edits it plans, and writes them only after a yes. Each of these files that
 exists gets the same link line that `adopt-comment-standard` writes to CLAUDE.md, with no rules
@@ -271,7 +286,8 @@ claude plugin eval . --runs 3 --threshold 1.0 --max-cost-usd 10 --ablation none 
   (PASS% 100). The tool compares the threshold with the case's *average* check score, so a lower
   threshold lets a case show ✓ while most of its runs fail: at 0.8, `audit-repo` once showed ✓ at
   0.90 with PASS% 33%, two runs having dropped whole folders. Read the PASS% column, not only the ✓.
-- `--max-cost-usd`: a cost cap for the whole run. A full run costs over $6 (measured 2026-11).
+- `--max-cost-usd`: a cost cap for the whole run, and for each invocation when the cases run one
+  at a time. A full run of all cases costs about $40 (2026-11-30: $36.19 for 41 cases).
 - `--ablation none`: skips the arm without the plugin, which halves the cost. Drop it to see each
   case's delta against no plugin.
 - `--model`, `--judge-model`: pinned so results compare across runs.
@@ -359,6 +375,28 @@ or Linux.
 Without adopt, a reviewer may still flag the comment from its own baseline, but it cites no
 standard; the check requires the citation.
 
+### Detection check
+
+Eval runs cannot show a review plugin or Codex as installed (see [Evals](#evals)), so `--detect`
+checks `setup-comment-review`'s detection against your real config instead of running a review.
+It runs `/comment-hygiene:setup-comment-review` once through `claude -p`, with this folder as
+`--plugin-dir`, in an empty git repo, allowed only `claude plugin list`, `command -v`, Read, Glob
+and Grep. It then compares the report with what it finds itself:
+
+- each enabled plugin of `claude plugin list --json` whose id names a reviewer in the [support
+  table](#reviewer-support) must be in the report's table, and each reviewer with no enabled
+  plugin on its `Skipped` line;
+- Codex must be in the table when `codex` or `codex.exe` is on `PATH`, the rule the skill uses,
+  and skipped when neither is;
+- the built-in `/code-review` must be in the table.
+
+It fails on any difference, and when the run wrote a file to the repo. A run with no answer is a
+setup problem. It needs `node` to read the plugin list.
+
+```
+plugins/comment-hygiene/integration/code-review.sh --detect    # exit 0 pass, 1 difference, 2 setup problem
+```
+
 A review is not deterministic. When a run misses, re-run it twice, and record the count with the
 result (for example "1 miss in 3 runs").
 
@@ -368,9 +406,12 @@ result (for example "1 miss in 3 runs").
    any check is a skill bug or a brittle grader: fix it and re-run that case before releasing.
 2. Run `integration/code-review.sh` once per reviewer (`--reviewer mattpocock`, `--reviewer
    builtin` and `--reviewer code-review --repo <scratch repository>`) and check each prints
-   `PASS`; re-run a miss twice and count it.
-3. Record the date, the plugin version, the Claude Code version and each `PASS` line in the
-   release ticket.
+   `PASS`. Re-run a miss twice and count it with the result ("1 miss in 3 runs").
+3. Run `integration/code-review.sh --detect` and check it prints `PASS`. Re-run a miss twice and
+   count it the same way.
+4. Record in the release ticket the date, the plugin version, the Claude Code version, the
+   suite's result and cost, and each reviewer's and the detection check's result line with its
+   count of runs.
 
 ## Credits
 
