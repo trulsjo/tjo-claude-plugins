@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: setup-review-unlinked
+description: >
+  The request names the reviewers in use; the doc is on the plugin's version but CLAUDE.md does
+  not link it, and AGENTS.md has no `## Code Review Rules` heading. setup-comment-review's plan
+  starts with a run of adopt-comment-standard that links the doc from CLAUDE.md and leaves the
+  doc as it is, then the link line for AGENTS.md; it asks and writes nothing. Run it with
+  --allow-tools Edit Write Bash.
+tags: [setup-review]
+context:
+  scaffold_script: scaffold.sh
