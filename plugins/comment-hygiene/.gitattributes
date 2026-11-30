@@ -1,3 +1,4 @@
 *.sh text eol=lf
 *.jsonl text eol=lf
 Makefile text eol=lf
+integration/test/answers/** text eol=lf
