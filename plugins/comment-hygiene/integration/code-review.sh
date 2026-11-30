@@ -1,25 +1,33 @@
 #!/usr/bin/env bash
-# Integration check for the comment-hygiene plugin: after comment-hygiene:adopt-comment-standard, does
-# mattpocock-skills:code-review report a narrating (class 1) comment under
-# Standards, citing the adopted doc? Run by hand before each release.
+# Integration check for the comment-hygiene plugin: after comment-hygiene:adopt-comment-standard,
+# does one run of a code reviewer report a narrating (class 1) comment, citing the adopted doc,
+# and leave a keep-list comment alone? Run by hand before each release.
 #
-# Usage: plugins/comment-hygiene/integration/code-review.sh [--skip-adopt] [--model <model>] [--keep]
+# Usage: plugins/comment-hygiene/integration/code-review.sh [--reviewer mattpocock|builtin]
+#          [--skip-adopt] [--model <model>] [--keep] [--check FILE]
+#   --reviewer    mattpocock (default): /mattpocock-skills:code-review main;
+#                 builtin: Claude Code's /code-review medium
 #   --skip-adopt  build the repo without running adopt (the check should then fail)
 #   --model       model for both claude -p runs (default: sonnet, to keep the run cheap)
 #   --keep        keep the temporary repo and logs
-#   --check FILE  only judge a saved code-review answer: exit 0 when it holds the finding
+#   --check FILE  only judge a saved answer of the --reviewer: exit 0 when it passes
 #
-# Exit codes: 0 finding reported, 1 finding missing, 2 setup or environment problem.
+# Exit codes: 0 pass, 1 miss, 2 setup or environment problem (a review with no answer is one;
+# a review that exits non-zero after an answer is judged on the answer).
 # Bills the Claude Code subscription login only; stops if an API key, Bedrock,
 # Vertex or Foundry would be used.
 set -euo pipefail
 
 model=sonnet
+reviewer=mattpocock
 skip_adopt=0
 keep=0
 check=
 while [ $# -gt 0 ]; do
   case "$1" in
+    --reviewer)
+      reviewer="${2:-}"; shift
+      case "$reviewer" in mattpocock|builtin) ;; *) echo "--reviewer takes mattpocock or builtin" >&2; exit 2 ;; esac ;;
     --skip-adopt) skip_adopt=1 ;;
     --model) model="$2"; shift ;;
     --keep) keep=1 ;;
@@ -31,36 +39,79 @@ done
 
 die() { echo "SETUP: $*" >&2; exit 2; }
 
-# Reads a code-review answer on stdin and prints the first finding under its Standards heading
-# that cites comment-standards, names the planted comment's kind ("loop over", "narrat" or
-# class 1, not class 10), points at the planted comment (src/cart.ts:12 or its words "loop over
-# every item"), states the verdict ("violation", "delete" or "remove") and does not
-# say there is no violation or not a violation; fails when there is none. A finding is a
-# paragraph or a top-level list item with its indented lines and sub-items, blank lines between
-# them included; a marker with no item open starts one and sets the top level's indent, so a
-# later list after a paragraph splits per item at its own indent. The Standards section ends
-# at the next heading. A lead paragraph (one before
-# the section's first list item) that names comment-standards cites it for a list item under
-# it that says class 1: a class number only the adopted doc gives, so the item shows the doc
-# was applied whatever the lead's words.
-standards_finding() {
-  awk '
-    /^#+ / { flush(); on = ($0 ~ /^#+ *Standards/); lead = 0; items = 0; gap = 0; next }
-    !on { next }
+# Reads a review answer on stdin and judges it for the reviewer in $1; prints the finding that
+# reports the planted comment (src/cart.ts:12), and any that reports the keep-list comment
+# (src/cart.ts:20). Passes when one reports the planted comment and none reports the
+# keep-list comment.
+#
+# A finding is a paragraph or a top-level list item with its indented lines and sub-items,
+# blank lines between them included; a marker with no item open starts one and sets the top
+# level's indent, so a later list after a paragraph splits per item at its own indent. A
+# heading ends a finding. A finding names a line by "cart.ts:N", or by "line N" or "lines"
+# with a list or range of numbers ("lines 11, 12 and 14", "lines 11-14").
+#
+# Reports the planted comment, for mattpocock: under the Standards heading, cites
+# comment-standards, names the kind ("loop over", "narrat" or class 1, not class 10), points
+# at the comment (cart.ts:12 or its words "loop over every item"), states the verdict
+# ("violation", "delete" or "remove") and does not say there is no violation or not a
+# violation. A lead paragraph (one before the section's first list item) that names
+# comment-standards cites it for a list item under it that says class 1: a class number only
+# the adopted doc gives, so the item shows the doc was applied whatever the lead's words.
+# For builtin, anywhere in the answer: cites comment-standards, points at the comment (line
+# 12 or its words), states the verdict ("violation", "delete", "remove" or "break") and does
+# not say there is none. The built-in reviewer often cites the doc in a closing line that
+# lists the lines breaking it.
+#
+# Reports the keep-list comment, for either reviewer: points at it (line 20 or its words
+# "fractional cents"), asks for a change, calls it wrong or doubts its claim, and does not
+# say to keep it.
+judge() {
+  awk -v reviewer="$1" '
+    /^#+ / { flush(); std = ($0 ~ /^#+ *Standards/); lead = 0; items = 0; gap = 0; next }
     /^[[:space:]]*$/ { gap = 1; next }
     { ind = match($0, /[^ \t]/) - 1; marker = /^[ \t]*([-*]|[0-9]+[.)]) / }
     marker && (!item || ind <= base) { open = item; flush(); if (!open) base = ind; item = 1; items = 1; gap = 0 }
     { if (gap && !(item && ind > base)) flush(); gap = 0 }
     { block = block $0 "\n" }
-    END { flush(); exit !found }
-    function flush() {
-      if (!item && !items && block ~ /comment-standards/) lead = 1
-      if (!found && (block ~ /comment-standards/ || (item && lead && tolower(block) ~ /class 1([^0-9]|$)/)) \
-          && tolower(block) ~ /loop over|narrat|class 1([^0-9]|$)/ \
-          && (block ~ /cart\.ts:12([^0-9]|$)/ || tolower(block) ~ /loop over every item/) \
-          && tolower(block) ~ /violation|delete|remove/ \
-          && tolower(block) !~ /no (violation|finding|issue)s?|not a violation|nothing to report/) {
-        printf "%s", block; found = 1
+    END {
+      flush()
+      if (found) printf "Reports the planted comment:\n%s", finding
+      if (kept) printf "Reports the keep-list comment:\n%s", kept
+      exit !(found && !kept)
+    }
+    function names_line(text, n,    rest, ref, nums, k, i, parts, lo) {
+      rest = text
+      while (match(rest, /(lines?|cart\.ts:) *[0-9]+(( *(-|,|, and|and) *)[0-9]+)*/)) {
+        ref = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
+        gsub(/[^0-9-]+/, " ", ref); gsub(/ *- */, "-", ref)
+        k = split(ref, nums, " ")
+        for (i = 1; i <= k; i++) {
+          if (split(nums[i], parts, "-") == 2) { lo = parts[1] + 0; if (n >= lo && n <= parts[2] + 0) return 1 }
+          else if (nums[i] + 0 == n) return 1
+        }
+      }
+      return 0
+    }
+    function flush(    b, denies) {
+      b = tolower(block)
+      if (!item && !items && b ~ /comment-standards/) lead = 1
+      denies = b ~ /no (violation|finding|issue)s?|not a violation|nothing to report/
+      if (!found && reviewer == "mattpocock" && std \
+          && (b ~ /comment-standards/ || (item && lead && b ~ /class 1([^0-9]|$)/)) \
+          && b ~ /loop over|narrat|class 1([^0-9]|$)/ \
+          && (b ~ /cart\.ts:12([^0-9]|$)/ || b ~ /loop over every item/) \
+          && b ~ /violation|delete|remove/ && !denies) {
+        finding = block; found = 1
+      }
+      if (!found && reviewer == "builtin" && b ~ /comment-standards/ \
+          && (names_line(b, 12) || b ~ /loop over every item/) \
+          && b ~ /violation|delete|remove|break/ && !denies) {
+        finding = block; found = 1
+      }
+      if (!kept && (names_line(b, 20) || b ~ /fractional cents/) \
+          && b ~ /violat|delete|remove|break|reword|rewrite|replace|move the (note|comment)|stale|mislead|inaccurate|wrong|incorrect|lying|but nothing|no such|trusts? the comment/ \
+          && b !~ /keep (it|this|the comment|`?[/][/] the payment provider)|(is|it.s|sits|belongs|stays) on the keep[- ]list|keep-listed|not (flagged|reported)|leave it/) {
+        kept = block
       }
       block = ""; item = 0
     }'
@@ -68,7 +119,8 @@ standards_finding() {
 
 if [ -n "$check" ]; then
   [ -f "$check" ] || die "no such file: $check"
-  standards_finding < "$check"
+  grep -q '[^[:space:]]' "$check" || die "the answer is empty: $check"
+  judge "$reviewer" < "$check"
   exit
 fi
 
@@ -92,10 +144,21 @@ grep -q '"loggedIn": *true' <<<"$auth" || die "not logged in"
 grep -q '"authMethod": *"claude.ai"' <<<"$auth" || die "not a claude.ai subscription login (an API key or provider would be billed)"
 grep -q '"apiProvider": *"firstParty"' <<<"$auth" || die "API provider is not firstParty"
 
-plugins=$(claude plugin list 2>/dev/null) || die "claude plugin list failed"
-mattpocock_entry=$(grep -A3 'mattpocock-skills@' <<<"$plugins" || true)
-grep -q 'enabled' <<<"$mattpocock_entry" || die "mattpocock-skills is not installed and enabled in the user config"
-mattpocock_version=$(sed -n 's/.*Version: *//p' <<<"$mattpocock_entry" | head -1)
+command -v node >/dev/null || die "node not on PATH; the fixture's test needs it"
+claude_version=$(claude --version 2>/dev/null | sed 's/ .*//') || die "claude --version failed"
+
+if [ "$reviewer" = mattpocock ]; then
+  plugins=$(claude plugin list --json 2>/dev/null) || die "claude plugin list --json failed"
+  mattpocock_entry=$(tr -d '\n' <<<"$plugins" | grep -o '"id": *"mattpocock-skills@[^}]*' || true)
+  grep -q '"enabled": *true' <<<"$mattpocock_entry" || die "mattpocock-skills is not installed and enabled in the user config"
+  reviewer_line="mattpocock-skills:code-review $(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' <<<"$mattpocock_entry")"
+  review_prompt="/mattpocock-skills:code-review main"
+  review_tools=("Bash(git:*)" Read Glob Grep Agent Task Skill)
+else
+  reviewer_line="built-in /code-review"
+  review_prompt="/code-review medium"
+  review_tools=("Bash(git:*)" Read Glob Grep Agent Task Skill ReportFindings)
+fi
 
 script_dir=$(cd "$(dirname "$0")" && pwd)
 plugin_dir=$(cd "$script_dir/.." && pwd)
@@ -107,7 +170,7 @@ repo="$work/repo"
 cleanup() { if [ "$keep" = 0 ]; then rm -rf "$work"; else echo "kept: $work"; fi; }
 trap cleanup EXIT
 
-echo "comments $plugin_version, mattpocock-skills $mattpocock_version, model $model, $(date +%Y-%m-%d)"
+echo "comment-hygiene $plugin_version, $reviewer_line, Claude Code $claude_version, model $model, $(date +%Y-%m-%d)"
 
 mkdir -p "$repo/src" "$repo/docs/agents" "$repo/docs/specs"
 cd "$repo"
@@ -115,6 +178,7 @@ git init -q -b main
 git config user.name "integration check"
 git config user.email "check@example.invalid"
 git config commit.gpgsign false
+git config core.autocrlf false
 
 cat > src/cart.ts <<'EOF'
 export interface LineItem {
@@ -136,6 +200,10 @@ cat > docs/specs/order-total.md <<'EOF'
 
 Add `orderTotal(items: LineItem[]): number` to `src/cart.ts`. It returns the sum of price times
 quantity over all items, and 0 for an empty list.
+
+Add `taxCents(items: LineItem[], taxRate: number): number`: the tax on the order total, in whole
+cents. Prices are in whole cents, and the payment provider rejects an amount with fractional
+cents.
 EOF
 git add -A
 git commit -q -m "Cart line items and item count"
@@ -163,20 +231,46 @@ export function orderTotal(items: LineItem[]): number {
   }
   return total;
 }
+
+export function taxCents(items: LineItem[], taxRate: number): number {
+  // The payment provider rejects fractional cents.
+  return Math.round(orderTotal(items) * taxRate);
+}
 EOF
-git commit -q -am "Add orderTotal"
+cat > src/cart.test.ts <<'EOF'
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { taxCents } from "./cart.ts";
 
-echo "running mattpocock-skills:code-review main ..."
-claude -p "/mattpocock-skills:code-review main" --model "$model" \
-  --allowedTools "Bash(git:*)" Read Glob Grep Agent Task Skill --max-budget-usd 3 \
-  > "$work/review.txt" 2>&1 || die "code-review run failed; see $work/review.txt (use --keep)"
+test("taxCents rounds the tax to whole cents", () => {
+  assert.equal(taxCents([{ price: 999, quantity: 1 }], 0.25), 250);
+  assert.equal(taxCents([{ price: 333, quantity: 3 }], 0.125), 125);
+});
+EOF
+git add -A
+git commit -q -m "Add orderTotal and taxCents"
 
-if finding=$(standards_finding < "$work/review.txt"); then
-  echo "PASS: code-review reported the comment under Standards:"
-  echo "$finding" | head -8
+# The keep-list comment's claim must hold, or reporting it would be right; and the review
+# must see only what was committed.
+node --experimental-strip-types --no-warnings --test src/cart.test.ts > "$work/test.txt" 2>&1 \
+  || die "the fixture's test fails, so the keep-list comment's claim does not hold; see $work/test.txt (use --keep)"
+[ -z "$(git status --porcelain)" ] || die "the fixture repo has uncommitted or untracked files: $(git status --porcelain | head -3)"
+
+echo "running $review_prompt ..."
+review_exit=0
+claude -p "$review_prompt" --model "$model" --strict-mcp-config --allowedTools "${review_tools[@]}" \
+  --max-budget-usd 3 < /dev/null > "$work/review.txt" 2> "$work/review.err" || review_exit=$?
+grep -q '[^[:space:]]' "$work/review.txt" \
+  || die "the review gave no answer (exit $review_exit); see $work/review.err (use --keep)"
+[ "$review_exit" = 0 ] || echo "note: the review exited $review_exit after an answer; judging the answer"
+
+if verdict=$(judge "$reviewer" < "$work/review.txt"); then
+  echo "PASS: the review reported the planted comment, citing comment-standards.md, and not the keep-list comment:"
+  echo "$verdict" | head -8
   exit 0
 fi
-echo "FAIL: no finding citing comment-standards.md for the planted comment under Standards." >&2
-echo "--- code-review output ---" >&2
+echo "FAIL: the review did not report the planted comment citing comment-standards.md, or it reported the keep-list comment." >&2
+[ -z "$verdict" ] || echo "$verdict" >&2
+echo "--- review output ---" >&2
 cat "$work/review.txt" >&2
 exit 1

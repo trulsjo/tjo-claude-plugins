@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Stands in for claude in run.sh: a logged-in subscription with mattpocock-skills enabled, an
+# adopt run that writes the doc and its CLAUDE.md link, and review runs that print
+# $STAND_IN_MATTPOCOCK or $STAND_IN_BUILTIN (a file; unset prints nothing) and exit
+# $STAND_IN_EXIT (default 0). Every -p prompt is appended to $STAND_IN_LOG.
+set -euo pipefail
+
+case "$1 ${2:-}" in
+  "auth status")
+    echo '{ "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty" }'; exit 0 ;;
+  "plugin list")
+    echo '[ { "id": "mattpocock-skills@mattpocock", "version": "9.9.9", "scope": "user", "enabled": true } ]'; exit 0 ;;
+  "--version "*)
+    echo "0.0.0 (stand-in)"; exit 0 ;;
+esac
+
+[ "$1" = -p ] || { echo "stand-in claude: unexpected arguments: $*" >&2; exit 64; }
+prompt=$2
+echo "$prompt" >> "${STAND_IN_LOG:-/dev/null}"
+case "$prompt" in
+  /comment-hygiene:adopt-comment-standard)
+    mkdir -p docs/agents
+    echo "# Comment standards" > docs/agents/comment-standards.md
+    echo "- Comments: follow docs/agents/comment-standards.md" > CLAUDE.md
+    echo "Adopted."; exit 0 ;;
+  /mattpocock-skills:code-review*)
+    [ -z "${STAND_IN_MATTPOCOCK:-}" ] || cat "$STAND_IN_MATTPOCOCK" ;;
+  /code-review*)
+    [ -z "${STAND_IN_BUILTIN:-}" ] || cat "$STAND_IN_BUILTIN" ;;
+esac
+exit "${STAND_IN_EXIT:-0}"
