@@ -99,6 +99,77 @@ expect 0 "run: --skip-adopt skips the adopt run" \
   standin env STAND_IN_BUILTIN="$answers/builtin/cites-in-closing-line.md" "$script" --reviewer builtin --skip-adopt
 expect 0 "run: --skip-adopt runs only the review" \
   diff <(printf '%s\n' "/code-review medium") "$log"
-rm -f "$log"
+
+# --reviewer code-review against the stand-in gh: the scratch repository is a local repo whose
+# main links the standard, with pull request 1 adding the planted comment on line 15 and the
+# keep-list comment on line 25 of src/cart.ts, and pull request 2 adding neither.
+remote=$(mktemp -d)
+git -C "$remote" init -q -b main
+git -C "$remote" config user.name test; git -C "$remote" config user.email test@example.invalid
+git -C "$remote" config commit.gpgsign false; git -C "$remote" config core.autocrlf false
+mkdir -p "$remote/src" "$remote/docs/agents"
+echo "# Comment standards" > "$remote/docs/agents/comment-standards.md"
+printf '# Shop\n\n## Coding standards\n\n- Comments: follow docs/agents/comment-standards.md\n' > "$remote/CLAUDE.md"
+printf 'export interface LineItem {\n  /** Price in whole cents. */\n  priceCents: number;\n  /** How many. */\n  quantity: number;\n}\n\n' > "$remote/src/cart.ts"
+printf 'export function itemCount(items: LineItem[]): number {\n  return items.reduce((n, item) => n + item.quantity, 0);\n}\n' >> "$remote/src/cart.ts"
+git -C "$remote" add -A; git -C "$remote" commit -q -m base
+git -C "$remote" update-ref refs/pull/2/head HEAD
+git -C "$remote" checkout -q -b cart-totals
+cat >> "$remote/src/cart.ts" <<'EOF'
+
+// Now uses integer cents instead of floats.
+export function totalCents(items: LineItem[]): number {
+  let total = 0;
+  // loop over every item and add its price times its quantity
+  for (const item of items) {
+    total += item.priceCents * item.quantity;
+  }
+  // console.debug(total);
+  // TODO: support discounts
+  return total;
+}
+
+export function taxCents(items: LineItem[], taxRate: number): number {
+  // The payment provider rejects fractional cents.
+  return Math.round(totalCents(items) * taxRate);
+}
+EOF
+git -C "$remote" commit -q -am "Add cart totals and tax"
+git -C "$remote" update-ref refs/pull/1/head HEAD
+git -C "$remote" checkout -q main
+counts=$(mktemp -u)
+# prints <text> <command...>: the command's output holds the text
+prints() { local text=$1; shift; "$@" 2>&1 | grep -F "$text" > /dev/null; }
+pr() { standin env STAND_IN_REPO=owner/scratch STAND_IN_REMOTE="$remote" STAND_IN_PRS="1 main" \
+  STAND_IN_COUNTS="$counts" STAND_IN_CODE_REVIEW="$answers/code-review/real-default-2026-11-22.md" "$@"; }
+
+expect 2 "code-review: no --repo is a setup problem" \
+  pr "$script" --reviewer code-review
+expect 2 "code-review: a repository that cannot be reached is a setup problem" \
+  pr "$script" --reviewer code-review --repo owner/missing
+expect 2 "code-review: no open pull request is a setup problem" \
+  pr env STAND_IN_PRS= "$script" --reviewer code-review --repo owner/scratch
+expect 2 "code-review: no pull request that adds the two comments is a setup problem" \
+  pr env STAND_IN_PRS="2 main" "$script" --reviewer code-review --repo owner/scratch
+expect 2 "code-review: --skip-adopt does not apply, the base holds the standard" \
+  pr "$script" --reviewer code-review --repo owner/scratch --skip-adopt
+: > "$log"
+expect 0 "code-review: a passing answer on the pull request's lines passes" \
+  pr "$script" --reviewer code-review --repo owner/scratch
+expect 0 "code-review: the run reviews pull request 1 and adopts nothing" \
+  diff <(printf '%s\n' "/code-review:code-review 1") "$log"
+expect 0 "code-review: the suitable pull request is found after an unsuitable one" \
+  pr env STAND_IN_PRS="$(printf '2 main\n1 main')" "$script" --reviewer code-review --repo owner/scratch
+expect 0 "code-review: a run without agents says so" \
+  prints "without launching agents" pr "$script" --reviewer code-review --repo owner/scratch
+expect 0 "code-review: a run that launches agents says how many" \
+  prints "launched 3 agents" pr env STAND_IN_AGENTS=3 "$script" --reviewer code-review --repo owner/scratch
+expect 1 "code-review: an answer that reports the keep-list comment misses" \
+  pr env STAND_IN_CODE_REVIEW="$answers/code-review/flags-keep-list.md" "$script" --reviewer code-review --repo owner/scratch
+expect 2 "code-review: no answer is a setup problem" \
+  pr env STAND_IN_CODE_REVIEW= "$script" --reviewer code-review --repo owner/scratch
+expect 1 "code-review: a new comment on the pull request fails a passing answer" \
+  pr env STAND_IN_POST=1 "$script" --reviewer code-review --repo owner/scratch
+rm -rf "$remote" "$counts" "$log"
 
 exit $failed
