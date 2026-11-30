@@ -196,8 +196,8 @@ config:
 5. passes when one finding under `## Standards` (a paragraph, or a top-level list item with its
    sub-items, before the next heading) both cites `comment-standards.md` and names the planted comment ("loop over",
    "narrat" or class 1), and does not say there is no violation. A lead paragraph that names
-   the doc before the section's first list item cites it for each list item under it, unless
-   its sentence negates it before the name ("I did not apply comment-standards.md").
+   the doc before the section's first list item cites it for a list item under it that says
+   class 1, a class number only the adopted doc gives.
 
 ```
 plugins/comments/integration/code-review.sh            # exit 0 pass, 1 finding missing, 2 setup problem

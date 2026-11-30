@@ -40,9 +40,9 @@ die() { echo "SETUP: $*" >&2; exit 2; }
 # them included; a marker with no item open starts one and sets the top level's indent, so a
 # later list after a paragraph splits per item at its own indent. The Standards section ends
 # at the next heading. A lead paragraph (one before
-# the section's first list item) that names comment-standards cites it for each list item
-# under it, unless the sentence naming it says "not", "n't", "without", "instead of" or
-# "ignor..." before the name ("I did not apply comment-standards.md" cites nothing).
+# the section's first list item) that names comment-standards cites it for a list item under
+# it that says class 1: a class number only the adopted doc gives, so the item shows the doc
+# was applied whatever the lead's words.
 standards_finding() {
   awk '
     /^#+ / { flush(); on = ($0 ~ /^#+ *Standards/); lead = 0; items = 0; gap = 0; next }
@@ -54,12 +54,8 @@ standards_finding() {
     { block = block $0 "\n" }
     END { flush(); exit !found }
     function flush() {
-      if (!item && !items && block ~ /comment-standards/) {
-        pre = substr(tolower(block), 1, index(block, "comment-standards") - 1)
-        sub(/.*[.!?][ \t\n]+/, "", pre)
-        if (pre !~ /(^|[^a-z])(not([^a-z]|$)|without|instead of|ignor)|n(\047|’)t([^a-z]|$)/) lead = 1
-      }
-      if (!found && (block ~ /comment-standards/ || (item && lead)) \
+      if (!item && !items && block ~ /comment-standards/) lead = 1
+      if (!found && (block ~ /comment-standards/ || (item && lead && tolower(block) ~ /class 1([^0-9]|$)/)) \
           && tolower(block) ~ /loop over|narrat|class 1([^0-9]|$)/ \
           && (block ~ /cart\.ts:12([^0-9]|$)/ || tolower(block) ~ /loop over every item/) \
           && tolower(block) !~ /no (violation|finding|issue)s?|nothing to report/) {
