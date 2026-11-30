@@ -1,6 +1,6 @@
 ---
 name: setup-comment-review
-description: Connect the repo's code reviewers to the comment standard - find the reviewers in use (enabled Claude Code plugins, Codex, the built-in /code-review), report for each whether the standard at docs/agents/comment-standards.md reaches it, and after a yes link the standard from the files reviewers read. Use when the user wants code reviews or a code reviewer to check comments or apply the comment standard. Not for running a review.
+description: Connect the repo's code reviewers to the comment standard - find the reviewers in use (enabled Claude Code plugins, Codex, the built-in /code-review), report for each whether the standard at docs/agents/comment-standards.md reaches it, and after a yes link the standard from the files reviewers read. Use when the user wants code reviews or a code reviewer to check comments or apply the comment standard, also when the standard is not in the repo yet: this skill plans the run of adopt-comment-standard itself and makes it after the user's yes, so call this skill alone, not adopt-comment-standard first. Not for running a review.
 ---
 
 # setup-comment-review

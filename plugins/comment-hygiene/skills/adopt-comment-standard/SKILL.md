@@ -1,6 +1,6 @@
 ---
 name: adopt-comment-standard
-description: Install the comment rubric in a repo as its coding standard for comments - a versioned copy at docs/agents/comment-standards.md, linked from CLAUDE.md. Use when the user wants comment standards or comment rules set up or updated in a repo.
+description: Install the comment rubric in a repo as its coding standard for comments - a versioned copy at docs/agents/comment-standards.md, linked from CLAUDE.md. Use when the user wants comment standards or comment rules set up or updated in a repo. When the request is about code reviews or a code reviewer checking comments, use setup-comment-review instead, which runs this skill when needed.
 ---
 
 # adopt-comment-standard
