@@ -30,7 +30,7 @@ It never suggests installing a plugin or any other tool. A reviewer that is not 
 
    Done when the doc has its plan row and every existing file has one plan row.
 
-6. **Report and show the plan** in chat, in the [format](#report), and end the turn: with a planned edit, the last line asks whether to apply them; with none, say there is nothing to change and ask nothing. With a missing file, the last line also says that a bare yes creates none of them and that the user names each one to create. Write nothing in this turn. A yes in the request itself is not a yes to the plan, since the user has not seen it. Done when every reviewer in the table appears once, either with a status or as skipped, every planned edit is shown with its file, heading and line, and every missing file is listed with who reads it and what creating it changes.
+6. **Report and show the plan** in chat, in the [format](#report), and end the turn: with a planned edit, the last line asks whether to apply them; with none, say there is nothing to change and ask nothing. With a missing file, the last line also says that a bare yes creates none of them and that the user names each one to create. Write nothing and call no skill in this turn: the Skill tool's only use in this skill is step 7's run of `adopt-comment-standard`. A yes in the request itself is not a yes to the plan, since the user has not seen it. Done when every reviewer in the table appears once, either with a status or as skipped, every planned edit is shown with its file, heading and line, and every missing file is listed with who reads it and what creating it changes.
 
 7. **After a yes, apply the plan.** When the plan runs `adopt-comment-standard`, call it with the Skill tool (`comment-hygiene:adopt-comment-standard`) before any other edit, and let it write the doc and `CLAUDE.md` by its own steps. The yes covers those two files, also when they have to be created, and on a doc with no stamp it answers the question `adopt-comment-standard` would ask. Then edit only the files the plan names, in the way it names, with the Edit tool alone: never Write over a file, and never a shell command. To add under an existing heading, the Edit's `old_string` is that section's last non-blank line plus enough lines to make it unique, and the `new_string` is the same lines with the entry after them. To append, the `old_string` is the file's last lines, as many as make it occur once, and the `new_string` is those lines, a blank line, the heading, a blank line and the entry. Every other line stays as it was. Never remove or move an entry, also one for a reviewer that is not in use. A yes covers these edits to existing files only: create a missing file only when the user's reply names it (`yes, and create REVIEW.md`, or a reply naming the file alone), and no other. Create each named file with the Write tool, the one use of Write here, holding the file's heading as `## <heading>`, a blank line and the entry. Then report per file `edited`, `created`, `unchanged` (already linked), `skipped` (imports `CLAUDE.md`) or `missing`. Done when every planned file and every named file mentions the doc on exactly one line, under its heading, and no unnamed missing file exists.
 
@@ -51,11 +51,11 @@ The doc and its `CLAUDE.md` entry belong to `/comment-hygiene:adopt-comment-stan
 
 | Doc state | Plan |
 |---|---|
-| missing, or older than the plugin | run `adopt-comment-standard` |
-| same version, and `CLAUDE.md` is missing or does not mention `docs/agents/comment-standards.md` | run `adopt-comment-standard` |
+| missing, or older than the plugin | plan a run of `adopt-comment-standard`, made after the yes |
+| same version, and `CLAUDE.md` is missing or does not mention `docs/agents/comment-standards.md` | plan a run of `adopt-comment-standard`, made after the yes |
 | same version, linked from `CLAUDE.md` | nothing to do |
 | newer than the plugin | leave it and say the doc is newer than the plugin; the links are planned as for a current doc, every existing file whichever reviewers are in use |
-| no stamp | ask, as a question of its own, whether to replace it with the plugin's standard; on a yes, run `adopt-comment-standard`; on a no, keep it. The links are planned either way, as for a current doc |
+| no stamp | ask, as a question of its own, whether to replace it with the plugin's standard; on a yes, plan a run of `adopt-comment-standard`, made after the yes to the plan; on a no, keep it. The links are planned either way, as for a current doc |
 
 ## Missing files
 
