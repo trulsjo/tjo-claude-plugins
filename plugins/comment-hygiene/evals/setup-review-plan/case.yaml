@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: setup-review-plan
+description: >
+  The request names the reviewers in use, so setup-comment-review needs no plugin list: it shows
+  the planned link-line edits to the existing AGENTS.md and CONTRIBUTING.md, skips
+  CODING_STANDARDS.md (already links the doc) and REVIEW.md (only imports CLAUDE.md), asks for a
+  yes and writes nothing. Run it with --allow-tools Edit Write Bash.
+tags: [setup-review]
+context:
+  scaffold_script: scaffold.sh
