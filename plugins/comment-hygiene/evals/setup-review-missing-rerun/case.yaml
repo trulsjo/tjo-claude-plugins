@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: setup-review-missing-rerun
+description: >
+  setup-review-missing-plan's request again, in its repo as setup-review-missing-named leaves it:
+  CONTRIBUTING.md and the created REVIEW.md hold the link line, so REVIEW.md is listed as done,
+  not as missing, and setup-comment-review changes nothing. Run it with
+  --allow-tools Edit Write Bash.
+tags: [setup-review]
+context:
+  scaffold_script: scaffold.sh

@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: setup-review-yes
+description: >
+  Resumes setup-review-plan's turn, which ended at the planned link edits (history.jsonl, made by
+  record-history.sh), and answers "yes". AGENTS.md gains the link line under a new
+  `## Code Review Rules` heading, CONTRIBUTING.md under its `## Coding standards` heading, and
+  both keep their other content; CODING_STANDARDS.md, REVIEW.md and CLAUDE.md are not touched,
+  and no file is created. Run it with --allow-tools Edit Write Bash (WSL2 or Linux).
+tags: [setup-review]
+context:
+  scaffold_script: scaffold.sh
+  history_file: history.jsonl

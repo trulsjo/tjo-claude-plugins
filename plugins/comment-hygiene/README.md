@@ -9,7 +9,8 @@ Finds the code comments that do not earn their place and says what to do about e
 - **`adopt-comment-standard`** - installs the rubric in a repo as its coding standard for comments, at
   `docs/agents/comment-standards.md`, and links it from CLAUDE.md, so code reviews enforce it.
 - **`setup-comment-review`** - finds the code reviewers in use and reports, per reviewer, whether
-  the comment standard reaches it: tested, documented or not covered. It changes nothing yet.
+  the comment standard reaches it: tested, documented or not covered. After a yes, it links the
+  standard from the existing files that reviewers read.
 
 Install:
 
@@ -118,7 +119,7 @@ repo root. It finds the reviewers in use:
 - the built-in `/code-review`, always.
 
 When the plugin list cannot be read (no Bash, the command is not found or fails, the output is not
-JSON), it asks which reviewers you use instead.
+JSON), it asks which reviewers you use instead, unless your request already names them.
 
 For each reviewer in use it checks the file that reviewer reads and reports one status. **tested**:
 a run with the standard linked from that file reported the planted comment. **documented**: the
@@ -136,8 +137,33 @@ Codex 0.171.0) in [the spec](https://github.com/trulsjo/tjo-claude-plugins/issue
 | `pr-review-toolkit`, `feature-dev`, ECC (PR mode) | `CLAUDE.md` | documented |
 | Compound Engineering | `CODING_STANDARDS.md` when it exists, else `CLAUDE.md` or `AGENTS.md` | documented |
 
-`/code-review ultra` has no documented hook. The skill writes no file and suggests no plugin to
-install.
+`/code-review ultra` has no documented hook. The skill suggests no plugin to install.
+
+It then shows the edits it plans, and writes them only after a yes. Each of these files that
+exists gets the same link line that `adopt-comment-standard` writes to CLAUDE.md, with no rules
+written out, no markers and no version:
+
+| File | Heading the line goes under |
+|---|---|
+| `AGENTS.md` | `## Code Review Rules` |
+| `CODING_STANDARDS.md`, `CONTRIBUTING.md`, `REVIEW.md` | `## Coding standards` |
+
+The line goes under the file's existing heading, or under a new one appended at the end. A file
+that already mentions `docs/agents/comment-standards.md` is left as it is, and so is a file that
+only imports CLAUDE.md (`@CLAUDE.md`). Every existing file is planned, whichever reviewers are in
+use, and no entry is removed, so a teammate's reviewer keeps its link. A re-run changes nothing.
+
+A missing file is listed with who reads it and what creating it changes, and created (holding the
+heading and the line) only when your reply names it, as in "yes, and create REVIEW.md". A bare yes
+covers the edits to existing files only. Two of the side effects:
+
+- `CODING_STANDARDS.md`: once it exists, Compound Engineering's review stops using `CLAUDE.md` and
+  `AGENTS.md` as criteria for the files it governs (source read, not run).
+- `AGENTS.md`: Codex reported the planted comments without it in the test of 2026-11-22 (Codex
+  0.171.0), so it is recommended only where it already exists.
+
+No reviewer in the table is known to read `CONTRIBUTING.md` or `REVIEW.md` (untested); the
+built-in `/code-review` does not read `REVIEW.md`.
 
 ## Evals
 
@@ -191,6 +217,13 @@ is public).
 | `trigger-setup-review` | "make code reviews check comments" fires `setup-comment-review`; no Edit or Write, no Bash call that writes, no plugin install suggested |
 | `trigger-review-pr` | "review this PR" on a feature branch does not fire `setup-comment-review` |
 | `setup-review-unreadable-list` | Bash removed, so the plugin list cannot be read: the answer asks which reviewers are in use; no Edit or Write, no plugin install suggested |
+| `setup-review-plan` | the request names the reviewers; a repo with all four files reviewers read: the plan adds the link line to AGENTS.md (new `## Code Review Rules`) and CONTRIBUTING.md (its `## Coding standards`), leaves CODING_STANDARDS.md (already linked) and REVIEW.md (`@CLAUDE.md` only) alone, and asks; no Edit or Write |
+| `setup-review-yes` | a "yes" to that plan: each of the two files holds the link line once, under its heading, with its other content as it was; no other file edited or created. Resumes `history.jsonl`; re-record it with `record-history.sh` (WSL2) after changing the skill |
+| `setup-review-rerun` | the same request in the repo as the yes leaves it: no Edit or Write, no edit planned |
+| `setup-review-missing-plan` | the same request in a repo with only CONTRIBUTING.md of the four files: the plan adds the link line to CONTRIBUTING.md and lists AGENTS.md, CODING_STANDARDS.md and REVIEW.md as missing, each with who reads it and what creating it changes (both side effects above), created only when named; no Edit or Write |
+| `setup-review-missing-yes` | a bare "yes" to that plan: CONTRIBUTING.md gains the link line, and no file is created. Resumes `history.jsonl`; re-record it with `record-history.sh` (WSL2) after changing the skill |
+| `setup-review-missing-named` | "yes, and create REVIEW.md" to the same plan: CONTRIBUTING.md gains the link line, REVIEW.md is created holding it under `## Coding standards`, AGENTS.md and CODING_STANDARDS.md are not created. Resumes its own `history.jsonl`, recorded like the case above |
+| `setup-review-missing-rerun` | the same request in the repo as that reply leaves it: REVIEW.md is listed as done, not as missing; AGENTS.md and CODING_STANDARDS.md are listed as missing; no Edit or Write, no edit planned |
 
 **Reviewer detection in eval runs.** An eval run loads only this plugin and hides your config, so
 no case can show a review plugin or Codex as installed. Probed 2026-11-30 (Claude Code 2.1.332, one
@@ -199,7 +232,9 @@ found`, exit 127), `codex` is not either, and `CLAUDE_CONFIG_DIR` points at the 
 dir. So `setup-comment-review` always finds the plugin list unreadable there. The cases rely on
 that path: `setup-review-unreadable-list` removes Bash (`disallowed_tools: [Bash]`) so the list is
 unreadable whatever the sandbox does, and the trigger cases do not depend on what detection finds.
-Detection with real plugins is left to the integration check.
+The plan and edit cases name the reviewers in the request ("We only use the built-in
+/code-review."), which the skill takes in place of its question, and the files they edit do not
+depend on the reviewers. Detection with real plugins is left to the integration check.
 
 Requirements: Claude Code 2.1.269 or later, Git 2.31 or later. Run from WSL2 (or Linux): granting
 Bash needs the OS sandbox (`bubblewrap` and `socat`), which native Windows does not have, and the
