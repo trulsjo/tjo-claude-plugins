@@ -1,0 +1,13 @@
+schema_version: "1.1"
+name: setup-review-old-doc-yes
+description: >
+  setup-comment-review in a repo whose doc is stamped 0.0.1 and has local rules, linked from
+  CLAUDE.md, with an AGENTS.md that has no `## Code Review Rules` heading. Resumes the turn that
+  ended at a plan starting with a run of adopt-comment-standard (history.jsonl, made by
+  record-history.sh), and answers "yes". adopt-comment-standard runs before the AGENTS.md edit:
+  the rubric and stamp are replaced, `## Local rules` is kept as it was, CLAUDE.md keeps one entry,
+  and AGENTS.md gains the link line. Run it with --allow-tools Edit Write Bash (WSL2 or Linux).
+tags: [setup-review]
+context:
+  scaffold_script: scaffold.sh
+  history_file: history.jsonl
