@@ -53,4 +53,27 @@ for r in mattpocock builtin; do
 done
 expect 2 "an unknown reviewer is a setup problem" "$script" --reviewer codex --check "$answers/empty.md"
 
+# Runs against the stand-in claude: these build the fixture repo and run its test, but bill nothing.
+log=$(mktemp)
+standin() { PATH="$here/stand-in:$PATH" STAND_IN_LOG="$log" "$@"; }
+
+expect 0 "run: builtin answer judged although the run exits 1" \
+  standin env STAND_IN_BUILTIN="$answers/builtin/cites-in-closing-line.md" STAND_IN_EXIT=1 \
+  "$script" --reviewer builtin
+expect 2 "run: no answer is a setup problem, not a miss" \
+  standin env STAND_IN_EXIT=1 "$script" --reviewer builtin
+expect 1 "run: a full answer that misses is a miss" \
+  standin env STAND_IN_BUILTIN="$answers/builtin/no-citation.md" "$script" --reviewer builtin
+: > "$log"
+expect 0 "run: mattpocock-skills:code-review is the default reviewer" \
+  standin env STAND_IN_MATTPOCOCK="$answers/mattpocock/planted-kept.md" "$script"
+expect 0 "run: the default run adopts, then reviews with mattpocock-skills:code-review" \
+  diff <(printf '%s\n' /comment-hygiene:adopt-comment-standard "/mattpocock-skills:code-review main") "$log"
+: > "$log"
+expect 0 "run: --skip-adopt skips the adopt run" \
+  standin env STAND_IN_BUILTIN="$answers/builtin/cites-in-closing-line.md" "$script" --reviewer builtin --skip-adopt
+expect 0 "run: --skip-adopt runs only the review" \
+  diff <(printf '%s\n' "/code-review medium") "$log"
+rm -f "$log"
+
 exit $failed
