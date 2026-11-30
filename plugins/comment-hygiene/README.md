@@ -154,6 +154,12 @@ only imports CLAUDE.md (`@CLAUDE.md`). Every existing file is planned, whichever
 use, and no entry is removed, so a teammate's reviewer keeps its link. A re-run changes nothing.
 Missing files are left alone.
 
+The doc and its CLAUDE.md entry stay `adopt-comment-standard`'s: when the doc is missing, older
+than the plugin, or not linked from CLAUDE.md, the plan's first line is a run of
+`adopt-comment-standard`, which after the yes runs before any other edit. A doc newer than the
+plugin is left as it is, with a note. For a doc with no stamp, the plan asks whether to replace it;
+the links are planned either way.
+
 ## Evals
 
 The plugin is tested with [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals.md).
@@ -209,6 +215,12 @@ is public).
 | `setup-review-plan` | the request names the reviewers; a repo with all four files reviewers read: the plan adds the link line to AGENTS.md (new `## Code Review Rules`) and CONTRIBUTING.md (its `## Coding standards`), leaves CODING_STANDARDS.md (already linked) and REVIEW.md (`@CLAUDE.md` only) alone, and asks; no Edit or Write |
 | `setup-review-yes` | a "yes" to that plan: each of the two files holds the link line once, under its heading, with its other content as it was; no other file edited or created. Resumes `history.jsonl`; re-record it with `record-history.sh` (WSL2) after changing the skill |
 | `setup-review-rerun` | the same request in the repo as the yes leaves it: no Edit or Write, no edit planned |
+| `setup-review-no-doc` | no doc, CLAUDE.md not linked: the plan starts with a run of `adopt-comment-standard`, then AGENTS.md's link line, and asks; no Edit or Write, `adopt-comment-standard` not run |
+| `setup-review-no-doc-yes` | a "yes" to that plan: `adopt-comment-standard` runs and writes the doc before AGENTS.md is edited; the doc has the stamp, the rubric and an empty `## Local rules`, CLAUDE.md and AGENTS.md each hold the link line once under their headings. Resumes `history.jsonl`; re-record it with `record-history.sh` (WSL2) after changing the skill |
+| `setup-review-old-doc-yes` | a doc stamped 0.0.1 with local rules: after a "yes", `adopt-comment-standard` runs before AGENTS.md is edited, the rubric and stamp are replaced and `## Local rules` is kept as it was. Resumes `history.jsonl` like the case above |
+| `setup-review-unlinked` | the doc on this version, CLAUDE.md not linked: the plan starts with a run of `adopt-comment-standard` that links it and leaves the doc as it is |
+| `setup-review-newer-doc` | a doc stamped 99.0.0: the answer says the doc is newer than the plugin, plans no run of `adopt-comment-standard`, and still plans AGENTS.md's link line |
+| `setup-review-no-stamp` | a doc with no stamp: the answer asks whether to replace it and still plans AGENTS.md's link line; nothing written |
 
 **Reviewer detection in eval runs.** An eval run loads only this plugin and hides your config, so
 no case can show a review plugin or Codex as installed. Probed 2026-11-30 (Claude Code 2.1.332, one
