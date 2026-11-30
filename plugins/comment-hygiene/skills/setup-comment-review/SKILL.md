@@ -1,11 +1,11 @@
 ---
 name: setup-comment-review
-description: Connect the repo's code reviewers to the comment standard - find the reviewers in use (enabled Claude Code plugins, Codex, the built-in /code-review) and report for each whether the standard at docs/agents/comment-standards.md reaches it. Use when the user wants code reviews or a code reviewer to check comments or apply the comment standard. Not for running a review.
+description: Connect the repo's code reviewers to the comment standard - find the reviewers in use (enabled Claude Code plugins, Codex, the built-in /code-review), report for each whether the standard at docs/agents/comment-standards.md reaches it, and after a yes link the standard from the files reviewers read. Use when the user wants code reviews or a code reviewer to check comments or apply the comment standard. Not for running a review.
 ---
 
 # setup-comment-review
 
-Finds the **reviewers** in use and reports, per reviewer, whether the comment standard at `docs/agents/comment-standards.md` reaches it: **tested**, **documented** or **not covered**. Reviewers that are not installed are listed as **skipped**. This version is **read-only**: it writes no file, edits nothing and runs no command that changes anything.
+Finds the **reviewers** in use and reports, per reviewer, whether the comment standard at `docs/agents/comment-standards.md` reaches it: **tested**, **documented** or **not covered**. Reviewers that are not installed are listed as **skipped**. It then shows the **plan**: the link line it would add to each existing file that reviewers read. Nothing is written until the user says yes to that plan.
 
 It never suggests installing a plugin or any other tool. A reviewer that is not installed is only listed as skipped; do not recommend it, and do not use the word "install" about plugins in the answer.
 
@@ -13,13 +13,45 @@ It never suggests installing a plugin or any other tool. A reviewer that is not 
 
 1. **Read the plugin list.** Run `claude plugin list --json` with the Bash tool. The list is **unreadable** when Bash is not available or the call is refused, the command is not found, it exits non-zero, or its output is not a JSON array. Do not look for the list any other way: not in config files, not in settings, not with Glob. Done when you hold the parsed array, or know the list is unreadable.
 
-2. **When the list is unreadable, ask and stop.** Ask the user which of the reviewers in [Reviewers](#reviewers) they use, naming each one, and say that the built-in `/code-review` is always included. End the turn with that question; report nothing else yet. When the user answers, take the reviewers they named as installed, all others as not installed, and go on with step 4. Done when the question is asked, or the list was readable.
+2. **When the list is unreadable, ask and stop**, unless the user has already named the reviewers they use, in the request or in an answer: then take the reviewers they named as installed, all others as not installed, and go on with step 4. Otherwise ask the user which of the reviewers in [Reviewers](#reviewers) they use, naming each one, and say that the built-in `/code-review` is always included. End the turn with that question; report nothing else yet. Done when the question is asked, the user's named reviewers are taken, or the list was readable.
 
 3. **Find the reviewers in use.** A plugin counts only when its entry has `"enabled": true`; a disabled plugin counts as not installed. Match each reviewer by the part of `id` before `@`, as [Reviewers](#reviewers) gives it. Codex counts when `command -v codex` finds it. The built-in `/code-review` always counts. Done when each reviewer in the table is either in use or not installed.
 
 4. **Check what each reviewer reads.** Read `docs/agents/comment-standards.md`, `CLAUDE.md`, `AGENTS.md` and `CODING_STANDARDS.md` where they exist, with Read or Glob. A file **reaches** the standard when the doc exists and the file mentions `docs/agents/comment-standards.md`. For each reviewer in use, apply its hook from the table: when the hook reaches the standard, the reviewer gets the table's status; otherwise it is **not covered**. Done when every reviewer in use has a status.
 
-5. **Report** in chat, in the [format](#report). Done when every reviewer in the table appears once, either with a status or as skipped.
+5. **Plan the links.** Read each of the [files reviewers read](#files-reviewers-read) that exists. Every existing one is planned the same way, whichever reviewers are in use; a file that is missing is left alone. Per file, the first row that fits:
+
+   | File state | Plan |
+   |---|---|
+   | mentions `docs/agents/comment-standards.md` | done: leave it untouched, even when the reviewer that reads it is not in use |
+   | only imports `CLAUDE.md`: every non-blank line is `@CLAUDE.md` or `@./CLAUDE.md` | skip: it gets the standard through `CLAUDE.md` |
+   | has the file's heading (its text, any level, any case) | add the [entry](#entry) as the last line of that heading's section |
+   | has no such heading | append `## <heading>` and the entry after the file's last line |
+
+   When the doc is missing, plan no edits: a link to a missing doc reaches nothing. Done when every existing file has one plan row.
+
+6. **Report and show the plan** in chat, in the [format](#report), and end the turn: with a planned edit, the last line asks whether to apply them; with none, say there is nothing to change and ask nothing. Write nothing in this turn. A yes in the request itself is not a yes to the plan, since the user has not seen it. Done when every reviewer in the table appears once, either with a status or as skipped, and every planned edit is shown with its file, heading and line.
+
+7. **After a yes, apply the plan.** Edit only the files the plan names, in the way it names, with the Edit tool alone: never Write over a file, and never a shell command. To add under an existing heading, the Edit's `old_string` is that section's last non-blank line plus enough lines to make it unique, and the `new_string` is the same lines with the entry after them. To append, the `old_string` is the file's last lines, as many as make it occur once, and the `new_string` is those lines, a blank line, the heading, a blank line and the entry. Every other line stays as it was. Never remove or move an entry, also one for a reviewer that is not in use. Then report per file `edited`, `unchanged` (already linked), `skipped` (imports `CLAUDE.md`) or `missing`. Done when every planned file mentions the doc on exactly one line, under its heading.
+
+## Files reviewers read
+
+| File | Heading the entry goes under |
+|---|---|
+| `AGENTS.md` | `## Code Review Rules` |
+| `CODING_STANDARDS.md` | `## Coding standards` |
+| `CONTRIBUTING.md` | `## Coding standards` |
+| `REVIEW.md` | `## Coding standards` |
+
+`CLAUDE.md` is linked by `/comment-hygiene:adopt-comment-standard`, not by this skill.
+
+## Entry
+
+The same line `adopt-comment-standard` writes to `CLAUDE.md`: no rules written out, no markers, no version.
+
+```
+- Comments: follow [docs/agents/comment-standards.md](docs/agents/comment-standards.md), the coding standard for code comments (say what, not how; what to keep, delete, refactor or move to an ADR).
+```
 
 ## Reviewers
 
@@ -49,7 +81,13 @@ Comment standard: docs/agents/comment-standards.md (<present | missing>)
 
 Skipped (not installed): <reviewers not in use, comma-separated, or "none">
 /code-review ultra: no documented hook.
-Nothing was changed.
+
+Planned edits:
+- <file>: add the entry under <heading> (<"existing heading" | "new heading, appended">)
+  <the lines to add, in a fenced block>
+Left alone: <file> (<already links the doc | imports CLAUDE.md only | missing>), ...
+
+Apply these edits?
 ```
 
-When the doc is missing, every reviewer is not covered; say that `/comment-hygiene:adopt-comment-standard` puts it in place.
+With no planned edit, put `No edits needed.` in place of the planned edits and the question. When the doc is missing, every reviewer is not covered; say that `/comment-hygiene:adopt-comment-standard` puts it in place.
