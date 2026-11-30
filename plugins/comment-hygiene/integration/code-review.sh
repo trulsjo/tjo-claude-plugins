@@ -228,8 +228,7 @@ if [ "$detect" = 1 ]; then
     if (!Array.isArray(list)) process.exit(1);
     for (const p of list) if (p.enabled === true) console.log(String(p.id).split("@")[0]);
   ' <<<"$plugins") || die "claude plugin list --json printed no JSON array"
-  codex_found=0
-  { command -v codex || command -v codex.exe; } >/dev/null 2>&1 && codex_found=1
+  codex_found=$(command -v codex 2>/dev/null || command -v codex.exe 2>/dev/null || true)
 
   echo "comment-hygiene $plugin_version, setup-comment-review, Claude Code $claude_version, model $model, $(date +%Y-%m-%d)"
   mkdir -p "$repo"
@@ -249,7 +248,7 @@ if [ "$detect" = 1 ]; then
   for i in "${!names[@]}"; do
     want="not installed"; why=
     if [ "${names[$i]}" = "built-in /code-review" ]; then want="in use"; why="always"
-    elif [ "${names[$i]}" = Codex ]; then [ "$codex_found" = 0 ] || { want="in use"; why="codex on PATH"; }
+    elif [ "${names[$i]}" = Codex ]; then [ -z "$codex_found" ] || { want="in use"; why="${codex_found##*/} on PATH"; }
     else
       for n in ${plugin_names[$i]}; do
         ! grep -qx -- "$n" <<<"$enabled" || { want="in use"; why="$n enabled"; }
