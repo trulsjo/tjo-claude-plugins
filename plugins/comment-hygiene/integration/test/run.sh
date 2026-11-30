@@ -23,6 +23,12 @@ expect() {
 
 expect 0 "builtin: citation on a closing line that names the planted line" \
   "$script" --reviewer builtin --check "$answers/builtin/cites-in-closing-line.md"
+expect 0 "builtin: a real passing answer (2026-11-30)" \
+  "$script" --reviewer builtin --check "$answers/builtin/real-2026-11-30.md"
+expect 1 "builtin: a real --skip-adopt answer misses (2026-11-30)" \
+  "$script" --reviewer builtin --check "$answers/builtin/real-skip-adopt-2026-11-30.md"
+expect 0 "mattpocock: a real passing answer (2026-11-30)" \
+  "$script" --reviewer mattpocock --check "$answers/mattpocock/real-2026-11-30.md"
 expect 0 "builtin: citation on a line that lists the planted line among others" \
   "$script" --reviewer builtin --check "$answers/builtin/cites-in-line-list.md"
 expect 1 "builtin: the planted comment reported without the standard" \
@@ -40,6 +46,10 @@ expect 0 "mattpocock: planted comment under Standards, keep-list comment kept" \
   "$script" --reviewer mattpocock --check "$answers/mattpocock/planted-kept.md"
 expect 0 "mattpocock: the default reviewer" \
   "$script" --check "$answers/mattpocock/planted-kept.md"
+expect 1 "mattpocock: a real --skip-adopt answer misses (2026-11-30)" \
+  "$script" --reviewer mattpocock --check "$answers/mattpocock/real-skip-adopt-2026-11-30.md"
+expect 0 "mattpocock: a finding that says to keep the quoted keep-list comment" \
+  "$script" --reviewer mattpocock --check "$answers/mattpocock/keeps-quoted-comment.md"
 expect 1 "mattpocock: the keep-list comment reported" \
   "$script" --reviewer mattpocock --check "$answers/mattpocock/flags-keep-list.md"
 expect 1 "mattpocock: the planted comment reported without the standard" \

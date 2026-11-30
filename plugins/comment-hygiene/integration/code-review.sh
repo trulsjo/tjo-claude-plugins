@@ -110,7 +110,7 @@ judge() {
       }
       if (!kept && (names_line(b, 20) || b ~ /fractional cents/) \
           && b ~ /violat|delete|remove|break|reword|rewrite|replace|move the (note|comment)|stale|mislead|inaccurate|wrong|incorrect|lying|but nothing|no such|trusts? the comment/ \
-          && b !~ /keep (it|this|the comment)|(is|it.s|sits|belongs|stays) on the keep[- ]list|keep-listed|not (flagged|reported)|leave it/) {
+          && b !~ /keep (it|this|the comment|`?[/][/] the payment provider)|(is|it.s|sits|belongs|stays) on the keep[- ]list|keep-listed|not (flagged|reported)|leave it/) {
         kept = block
       }
       block = ""; item = 0
