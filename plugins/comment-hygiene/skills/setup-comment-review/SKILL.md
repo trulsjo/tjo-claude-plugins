@@ -23,7 +23,7 @@ It never suggests installing a plugin or any other tool. A reviewer that is not 
 
 ## Reviewers
 
-Statuses come from the measurements of 2026-11-22 (Claude Code 2.1.330; Codex 0.171.0) and the source reads behind them, as the plugin README records them. **tested** means a run with the standard linked reported the planted comment; **documented** means the reviewer's source says it reads that file, and it was not run.
+Statuses come from the measurements of 2026-11-22 (Claude Code 2.1.330; Codex 0.171.0) and the source reads behind them, recorded in the spec, https://github.com/trulsjo/tjo-claude-plugins/issues/26. **tested** means a run with the standard linked reported the planted comment; **documented** means the reviewer's source says it reads that file, and it was not run.
 
 | Reviewer | Plugin id before `@` | Hook: reached when | Status when reached |
 |---|---|---|---|

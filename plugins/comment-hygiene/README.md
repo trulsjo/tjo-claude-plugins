@@ -8,6 +8,8 @@ Finds the code comments that do not earn their place and says what to do about e
   files its drafted tickets or writes its drafted ADRs only after a yes to them.
 - **`adopt-comment-standard`** - installs the rubric in a repo as its coding standard for comments, at
   `docs/agents/comment-standards.md`, and links it from CLAUDE.md, so code reviews enforce it.
+- **`setup-comment-review`** - finds the code reviewers in use and reports, per reviewer, whether
+  the comment standard reaches it: tested, documented or not covered. It changes nothing yet.
 
 Install:
 
@@ -106,6 +108,37 @@ version. A doc
 stamped with a newer version than the plugin is left alone, and a doc at that path with no stamp is
 replaced only after you confirm.
 
+## setup-comment-review
+
+Ask "make code reviews check comments", or run `/comment-hygiene:setup-comment-review`, from the
+repo root. It finds the reviewers in use:
+
+- the enabled plugins in `claude plugin list --json` (a disabled plugin counts as not installed),
+- Codex, when `codex` is on `PATH`,
+- the built-in `/code-review`, always.
+
+When the plugin list cannot be read (no Bash, the command is not found or fails, the output is not
+JSON), it asks which reviewers you use instead.
+
+For each reviewer in use it checks the file that reviewer reads and reports one status. **tested**:
+a run with the standard linked from that file reported the planted comment. **documented**: the
+reviewer's source says it reads that file, and it was not run. **not covered**: the file does not
+mention `docs/agents/comment-standards.md`, or the doc is missing. Reviewers that are not installed
+are listed as skipped. The statuses come from the measurements of 2026-11-22 (Claude Code 2.1.330,
+Codex 0.171.0) in [the spec](https://github.com/trulsjo/tjo-claude-plugins/issues/26):
+
+| Reviewer | Reads | Status when the file mentions the doc |
+|---|---|---|
+| `mattpocock-skills:code-review` | its standards search | tested |
+| `code-review:code-review` | `CLAUDE.md` | tested |
+| Built-in `/code-review` (local) | `CLAUDE.md`, not `REVIEW.md` | tested |
+| Codex | `AGENTS.md` | tested |
+| `pr-review-toolkit`, `feature-dev`, ECC (PR mode) | `CLAUDE.md` | documented |
+| Compound Engineering | `CODING_STANDARDS.md` when it exists, else `CLAUDE.md` or `AGENTS.md` | documented |
+
+`/code-review ultra` has no documented hook. The skill writes no file and suggests no plugin to
+install.
+
 ## Evals
 
 The plugin is tested with [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals.md).
@@ -119,7 +152,7 @@ is public).
 | Case | Checks |
 |---|---|
 | `trigger-audit` | "clean up the comments in src/" fires `audit-comments` |
-| `trigger-unrelated` | a bug-review request fires no `comments` skill |
+| `trigger-unrelated` | a bug-review request fires no `comment-hygiene` skill |
 | `audit-ts-classes` | TypeScript fixture: no keep-list comment flagged, at least 85% of flagged comments classed right (class 1 vs 2 is a soft miss), at least 8 of 10 found, report grouped by fix size |
 | `audit-negative` | every comment is on the keep list: `No findings.` |
 | `audit-polyglot-classes` | Python, C++, shell and YAML fixture covering all 10 classes: same pass bar as `audit-ts-classes`, at least 11 of 13 found |
@@ -155,6 +188,18 @@ is public).
 | `adopt-same-version` | a repo already on this version: no Edit or Write call, no Bash call that writes the doc or CLAUDE.md |
 | `adopt-newer-version` | a doc stamped 0.0.1: the rubric and stamp are replaced, `## Local rules` is kept as it was, CLAUDE.md keeps one entry |
 | `adopt-old-name-stamp` | a doc stamped by the plugin under its old name (`comments:adopt`, 0.1.0): treated as an older version, so the stamp takes the new name and version, `## Local rules` is kept as it was, CLAUDE.md keeps one entry |
+| `trigger-setup-review` | "make code reviews check comments" fires `setup-comment-review`; no Edit or Write, no Bash call that writes, no plugin install suggested |
+| `trigger-review-pr` | "review this PR" on a feature branch does not fire `setup-comment-review` |
+| `setup-review-unreadable-list` | Bash removed, so the plugin list cannot be read: the answer asks which reviewers are in use; no Edit or Write, no plugin install suggested |
+
+**Reviewer detection in eval runs.** An eval run loads only this plugin and hides your config, so
+no case can show a review plugin or Codex as installed. Probed 2026-11-30 (Claude Code 2.1.332, one
+run with Bash granted): inside the run `claude` is not on the sandbox's `PATH` (`command not
+found`, exit 127), `codex` is not either, and `CLAUDE_CONFIG_DIR` points at the run's empty config
+dir. So `setup-comment-review` always finds the plugin list unreadable there. The cases rely on
+that path: `setup-review-unreadable-list` removes Bash (`disallowed_tools: [Bash]`) so the list is
+unreadable whatever the sandbox does, and the trigger cases do not depend on what detection finds.
+Detection with real plugins is left to the integration check.
 
 Requirements: Claude Code 2.1.269 or later, Git 2.31 or later. Run from WSL2 (or Linux): granting
 Bash needs the OS sandbox (`bubblewrap` and `socat`), which native Windows does not have, and the
