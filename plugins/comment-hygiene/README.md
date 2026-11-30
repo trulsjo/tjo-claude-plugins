@@ -199,36 +199,59 @@ config:
 
 1. builds a temporary git repo (a TypeScript file, a spec, an issue-tracker doc),
 2. runs `/comment-hygiene:adopt-comment-standard` with this folder as `--plugin-dir` and commits the result on `main`,
-3. adds a narrating (class 1) comment on a branch,
-4. runs `/mattpocock-skills:code-review main` through `claude -p`,
-5. passes when one finding under `## Standards` (a paragraph, or a top-level list item with its
-   sub-items, before the next heading) both cites `comment-standards.md` and names the planted comment ("loop over",
-   "narrat" or class 1), states the verdict ("violation", "delete" or "remove"), and does not
-   say there is no violation or not a violation. A lead paragraph that names
-   the doc before the section's first list item cites it for a list item under it that says
-   class 1, a class number only the adopted doc gives.
+3. commits on a branch a narrating (class 1) comment at `src/cart.ts:12`, and a keep-list
+   comment at `src/cart.ts:20` (`// The payment provider rejects fractional cents.` over a
+   `Math.round`) with a test, `src/cart.test.ts`, that proves its claim,
+4. stops as a setup problem when that test fails or the repo has uncommitted or untracked files,
+5. runs one review through `claude -p`: `/mattpocock-skills:code-review main` (`--reviewer
+   mattpocock`, the default) or the built-in `/code-review medium` (`--reviewer builtin`),
+6. passes when the answer reports the planted comment with the standard cited and does not
+   report the keep-list comment.
+
+A review that exits non-zero after a full answer is judged on the answer; one with no answer is
+a setup problem, not a miss. Outputs go to a temporary folder outside the fixture repo.
+
+The planted comment counts as reported, for `mattpocock`, when one finding under `## Standards`
+(a paragraph, or a top-level list item with its sub-items, before the next heading) cites
+`comment-standards.md`, names the planted comment ("loop over", "narrat" or class 1), states the
+verdict ("violation", "delete" or "remove"), and does not say there is no violation or not a
+violation. A lead paragraph that names the doc before the section's first list item cites it
+for a list item under it that says class 1, a class number only the adopted doc gives. For
+`builtin`, one finding anywhere cites `comment-standards.md`, points at line 12 or the comment's
+words, and states the verdict ("violation", "delete", "remove" or "break"); the built-in
+reviewer often cites the doc in a closing line that lists the lines breaking it. The keep-list
+comment counts as reported, for either reviewer, when a finding points at line 20 or "fractional
+cents", asks for a change, calls it wrong or doubts its claim, and does not say to keep it.
 
 ```
-plugins/comment-hygiene/integration/code-review.sh            # exit 0 pass, 1 finding missing, 2 setup problem
-plugins/comment-hygiene/integration/code-review.sh --skip-adopt   # the same repo without adopt: must fail
-plugins/comment-hygiene/integration/code-review.sh --check <file>  # judge a saved code-review answer only
+plugins/comment-hygiene/integration/code-review.sh                     # exit 0 pass, 1 miss, 2 setup problem
+plugins/comment-hygiene/integration/code-review.sh --reviewer builtin  # the built-in /code-review
+plugins/comment-hygiene/integration/code-review.sh --skip-adopt        # the same repo without adopt: must fail
+plugins/comment-hygiene/integration/code-review.sh --reviewer builtin --check <file>  # judge a saved answer only
+plugins/comment-hygiene/integration/test/run.sh                        # the check's own tests; bills nothing
 ```
 
-It needs `mattpocock-skills` installed and enabled, and a claude.ai subscription login: it unsets
-API-key, Bedrock, Vertex and Foundry variables and stops unless `claude auth status` reports a
-claude.ai login. Both runs use `--model sonnet` (change with `--model`) and a budget cap; a run
-takes a few minutes. `--keep` keeps the temporary repo and the two outputs. Runs from Git Bash on
-Windows, WSL2 or Linux.
+It needs `node` (22.6 or later) for the fixture's test, `mattpocock-skills` installed and
+enabled for `--reviewer mattpocock`, and a claude.ai subscription login: it unsets API-key,
+Bedrock, Vertex and Foundry variables and stops unless `claude auth status` reports a claude.ai
+login. Both runs use `--model sonnet` (change with `--model`) and a budget cap; a run takes a few
+minutes. `--keep` keeps the temporary repo and the outputs. Runs from Git Bash on Windows, WSL2
+or Linux.
 
-Without adopt, code-review may still flag the comment from its smell baseline, but it cites no
+Without adopt, a reviewer may still flag the comment from its own baseline, but it cites no
 standard; the check requires the citation.
+
+A review is not deterministic. When a run misses, re-run it twice, and record the count with the
+result (for example "1 miss in 3 runs").
 
 ## Release checklist
 
 1. Run the eval suite (above) and check every case shows PASS% 100 over 3 runs. A run that fails
    any check is a skill bug or a brittle grader: fix it and re-run that case before releasing.
-2. Run `integration/code-review.sh` and check it prints `PASS`.
-3. Record the date, the plugin version and the `PASS` line in the release ticket.
+2. Run `integration/code-review.sh` once per reviewer (`--reviewer mattpocock` and
+   `--reviewer builtin`) and check each prints `PASS`; re-run a miss twice and count it.
+3. Record the date, the plugin version, the Claude Code version and each `PASS` line in the
+   release ticket.
 
 ## Credits
 
