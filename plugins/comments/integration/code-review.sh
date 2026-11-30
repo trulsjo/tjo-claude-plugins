@@ -34,8 +34,8 @@ die() { echo "SETUP: $*" >&2; exit 2; }
 # Reads a code-review answer on stdin and prints the first finding under its Standards heading
 # that cites comment-standards, names the planted comment's kind ("loop over", "narrat" or
 # class 1, not class 10), points at the planted comment (src/cart.ts:12 or its words "loop over
-# every item") and does not
-# say there is no violation; fails when there is none. A finding is a
+# every item"), states the verdict ("violation", "delete" or "remove") and does not
+# say there is no violation or not a violation; fails when there is none. A finding is a
 # paragraph or a top-level list item with its indented lines and sub-items, blank lines between
 # them included; a marker with no item open starts one and sets the top level's indent, so a
 # later list after a paragraph splits per item at its own indent. The Standards section ends
@@ -58,7 +58,8 @@ standards_finding() {
       if (!found && (block ~ /comment-standards/ || (item && lead && tolower(block) ~ /class 1([^0-9]|$)/)) \
           && tolower(block) ~ /loop over|narrat|class 1([^0-9]|$)/ \
           && (block ~ /cart\.ts:12([^0-9]|$)/ || tolower(block) ~ /loop over every item/) \
-          && tolower(block) !~ /no (violation|finding|issue)s?|nothing to report/) {
+          && tolower(block) ~ /violation|delete|remove/ \
+          && tolower(block) !~ /no (violation|finding|issue)s?|not a violation|nothing to report/) {
         printf "%s", block; found = 1
       }
       block = ""; item = 0
