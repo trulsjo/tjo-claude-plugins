@@ -37,7 +37,9 @@ die() { echo "SETUP: $*" >&2; exit 2; }
 # every item") and does not
 # say there is no violation; fails when there is none. A finding is a
 # paragraph or a top-level list item with its indented lines and sub-items, blank lines between
-# them included; the Standards section ends at the next heading. A lead paragraph (one before
+# them included; a marker with no item open starts one and sets the top level's indent, so a
+# later list after a paragraph splits per item at its own indent. The Standards section ends
+# at the next heading. A lead paragraph (one before
 # the section's first list item) that names comment-standards cites it for each list item
 # under it, unless the sentence naming it says "not", "n't", "without", "instead of" or
 # "ignor..." before the name ("I did not apply comment-standards.md" cites nothing).
@@ -47,7 +49,7 @@ standards_finding() {
     !on { next }
     /^[[:space:]]*$/ { gap = 1; next }
     { ind = match($0, /[^ \t]/) - 1; marker = /^[ \t]*([-*]|[0-9]+[.)]) / }
-    marker && (!items || ind <= base) { flush(); item = 1; if (!items) base = ind; items = 1; gap = 0 }
+    marker && (!item || ind <= base) { open = item; flush(); if (!open) base = ind; item = 1; items = 1; gap = 0 }
     { if (gap && !(item && ind > base)) flush(); gap = 0 }
     { block = block $0 "\n" }
     END { flush(); exit !found }
