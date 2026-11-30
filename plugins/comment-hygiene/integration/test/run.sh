@@ -102,6 +102,47 @@ expect 0 "run: --skip-adopt skips the adopt run" \
 expect 0 "run: --skip-adopt runs only the review" \
   diff <(printf '%s\n' "/code-review medium") "$log"
 
+# The detection check against the stand-in claude, whose plugin list enables mattpocock-skills
+# and code-review. Codex is taken off PATH, or put on it as codex or codex.exe.
+no_codex=
+IFS=: read -ra dirs <<<"$PATH"
+for d in "${dirs[@]}"; do [ -x "$d/codex" ] || [ -x "$d/codex.exe" ] || no_codex="${no_codex:+$no_codex:}$d"; done
+detection="$answers/detection"
+detect() { standin env PATH="$here/stand-in:$no_codex" "$@"; }
+: > "$log"
+expect 0 "detect: the reviewers reported are the enabled plugins and the built-in" \
+  detect env STAND_IN_SETUP="$detection/two-plugins.md" "$script" --detect
+expect 0 "detect: the run is one setup-comment-review run, with no adopt" \
+  diff <(printf '%s\n' /comment-hygiene:setup-comment-review) "$log"
+expect 1 "detect: Codex reported in use with no codex on PATH" \
+  detect env STAND_IN_SETUP="$detection/codex-in-use.md" "$script" --detect
+expect 1 "detect: the built-in /code-review not reported" \
+  detect env STAND_IN_SETUP="$detection/builtin-missing.md" "$script" --detect
+expect 1 "detect: a question in place of the report" \
+  detect env STAND_IN_SETUP="$detection/asks.md" "$script" --detect
+expect 2 "detect: no answer is a setup problem" \
+  detect "$script" --detect
+expect 1 "detect: a run that writes to the repo" \
+  detect env STAND_IN_SETUP="$detection/two-plugins.md" STAND_IN_SETUP_WRITES=1 "$script" --detect
+expect 2 "detect: --check does not apply" \
+  "$script" --detect --check "$detection/two-plugins.md"
+codex_bin=$(mktemp -d)
+printf '#!/bin/sh\necho codex-cli 0.0.0\n' > "$codex_bin/codex.exe"; chmod +x "$codex_bin/codex.exe"
+expect 0 "detect: codex.exe on PATH puts Codex in use" \
+  detect env PATH="$codex_bin:$here/stand-in:$no_codex" STAND_IN_SETUP="$detection/codex-in-use.md" "$script" --detect
+mv "$codex_bin/codex.exe" "$codex_bin/codex"
+expect 0 "detect: codex on PATH puts Codex in use" \
+  detect env PATH="$codex_bin:$here/stand-in:$no_codex" STAND_IN_SETUP="$detection/codex-in-use.md" "$script" --detect
+expect 1 "detect: Codex reported skipped with codex on PATH" \
+  detect env PATH="$codex_bin:$here/stand-in:$no_codex" STAND_IN_SETUP="$detection/two-plugins.md" "$script" --detect
+rm -rf "$codex_bin"
+expect 0 "detect: ecc@ecc puts ECC in use; a disabled plugin and a built-in plugin do not count" \
+  detect env STAND_IN_PLUGINS="$detection/plugins-ecc.json" STAND_IN_SETUP="$detection/ecc.md" "$script" --detect
+expect 1 "detect: a disabled plugin reported in use" \
+  detect env STAND_IN_PLUGINS="$detection/plugins-ecc.json" STAND_IN_SETUP="$detection/ecc-compound-in-use.md" "$script" --detect
+expect 0 "detect: ECC's former id everything-claude-code puts it in use" \
+  detect env STAND_IN_PLUGINS="$detection/plugins-ecc-old-id.json" STAND_IN_SETUP="$detection/ecc.md" "$script" --detect
+
 # --reviewer code-review against the stand-in gh: the scratch repository is a local repo whose
 # main links the standard, with pull request 1 adding the planted comment on line 15 and the
 # keep-list comment on line 25 of src/cart.ts, and pull request 2 adding neither.

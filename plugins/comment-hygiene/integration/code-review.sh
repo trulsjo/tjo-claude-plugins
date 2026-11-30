@@ -6,6 +6,7 @@
 # Usage: plugins/comment-hygiene/integration/code-review.sh
 #          [--reviewer mattpocock|builtin|code-review] [--repo OWNER/NAME]
 #          [--skip-adopt] [--model <model>] [--keep] [--check FILE [--lines P,K]]
+#        plugins/comment-hygiene/integration/code-review.sh --detect [--model <model>] [--keep]
 #   --reviewer    mattpocock (default): /mattpocock-skills:code-review main;
 #                 builtin: Claude Code's /code-review medium;
 #                 code-review: /code-review:code-review on an open pull request of --repo
@@ -20,6 +21,10 @@
 #   --check FILE  only judge a saved answer of the --reviewer: exit 0 when it passes
 #   --lines P,K   with --check, the lines of the planted and keep-list comments in src/cart.ts
 #                 (default 12,20: this script's fixture)
+#   --detect      instead of a review: run comment-hygiene:setup-comment-review, read-only, in an
+#                 empty repo, and check that the reviewers it reports in use are the enabled
+#                 plugins of `claude plugin list --json`, Codex when codex or codex.exe is on
+#                 PATH, and the built-in /code-review, and that it reports the others skipped
 #
 # Exit codes: 0 pass, 1 miss, 2 setup or environment problem (a review with no answer is one;
 # a review that exits non-zero after an answer is judged on the answer).
@@ -35,6 +40,7 @@ skip_adopt=0
 keep=0
 check=
 pr_repo=
+detect=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --reviewer)
@@ -43,6 +49,7 @@ while [ $# -gt 0 ]; do
         *) echo "--reviewer takes mattpocock, builtin or code-review" >&2; exit 2 ;; esac ;;
     --repo) pr_repo="${2:-}"; [ -n "$pr_repo" ] || { echo "--repo needs OWNER/NAME" >&2; exit 2; }; shift ;;
     --skip-adopt) skip_adopt=1 ;;
+    --detect) detect=1 ;;
     --model) model="$2"; shift ;;
     --keep) keep=1 ;;
     --lines)
@@ -144,6 +151,10 @@ judge() {
     }'
 }
 
+if [ "$detect" = 1 ]; then
+  [ -z "$check$pr_repo" ] && [ "$skip_adopt" = 0 ] \
+    || { echo "--detect takes only --model and --keep" >&2; exit 2; }
+fi
 if [ -n "$check" ]; then
   [ -f "$check" ] || die "no such file: $check"
   grep -q '[^[:space:]]' "$check" || die "the answer is empty: $check"
@@ -180,6 +191,90 @@ grep -q '"apiProvider": *"firstParty"' <<<"$auth" || die "API provider is not fi
 command -v node >/dev/null || die "node not on PATH; the fixture's test and the code-review log need it"
 claude_version=$(claude --version 2>/dev/null | sed 's/ .*//') || die "claude --version failed"
 
+script_dir=$(cd "$(dirname "$0")" && pwd)
+plugin_dir=$(cd "$script_dir/.." && pwd)
+plugin_version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$plugin_dir/.claude-plugin/plugin.json")
+path_for_claude() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1"; fi; }
+
+work=$(mktemp -d)
+repo="$work/repo"
+cleanup() { if [ "$keep" = 0 ]; then rm -rf "$work"; else echo "kept: $work"; fi; }
+trap cleanup EXIT
+
+# The reviewers setup-comment-review knows: the name it reports, the plugin names (the part of
+# the id before @) that put it in use, and a pattern for the name in its report. ECC's plugin is
+# ecc@ecc, formerly everything-claude-code.
+names=("mattpocock-skills:code-review" "code-review:code-review" "built-in /code-review" Codex
+  pr-review-toolkit feature-dev ECC "Compound Engineering")
+plugin_names=(mattpocock-skills code-review "" "" pr-review-toolkit feature-dev
+  "ecc everything-claude-code" compound-engineering)
+patterns=("mattpocock" "code-review:code-review" "built-in|builtin" "codex" "pr-review-toolkit"
+  "feature-dev" "(^|[^a-z])ecc([^a-z]|$)|everything-claude-code" "compound[ -]engineering")
+
+# Prints how the report on stdin lists the reviewer whose pattern is $1: "in use" when the first
+# cell of a table row names it, "skipped" when the Skipped line does, "both", or "not reported".
+reported_as() {
+  awk -v re="$1" '
+    { line = tolower($0) }
+    line ~ /^[ \t]*\|/ { split(line, cell, "|"); if (cell[2] ~ re) row = 1; next }
+    line ~ /^[ \t*_]*skipped/ && line ~ re { skipped = 1 }
+    END { print row && skipped ? "both" : row ? "in use" : skipped ? "skipped" : "not reported" }'
+}
+
+if [ "$detect" = 1 ]; then
+  plugins=$(claude plugin list --json 2>/dev/null) || die "claude plugin list --json failed"
+  enabled=$(node -e '
+    const list = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    if (!Array.isArray(list)) process.exit(1);
+    for (const p of list) if (p.enabled === true) console.log(String(p.id).split("@")[0]);
+  ' <<<"$plugins") || die "claude plugin list --json printed no JSON array"
+  codex_found=0
+  { command -v codex || command -v codex.exe; } >/dev/null 2>&1 && codex_found=1
+
+  echo "comment-hygiene $plugin_version, setup-comment-review, Claude Code $claude_version, model $model, $(date +%Y-%m-%d)"
+  mkdir -p "$repo"
+  git -C "$repo" init -q -b main
+  cd "$repo"
+  echo "running /comment-hygiene:setup-comment-review ..."
+  setup_exit=0
+  claude -p "/comment-hygiene:setup-comment-review" --model "$model" --strict-mcp-config \
+    --plugin-dir "$(path_for_claude "$plugin_dir")" --add-dir "$(path_for_claude "$plugin_dir")" \
+    --allowedTools "Bash(claude plugin list:*)" "Bash(command -v:*)" Read Glob Grep \
+    --disallowedTools Edit Write --max-budget-usd 1 \
+    < /dev/null > "$work/setup.txt" 2> "$work/setup.err" || setup_exit=$?
+  grep -q '[^[:space:]]' "$work/setup.txt" \
+    || die "setup-comment-review gave no answer (exit $setup_exit); see $work/setup.err (use --keep)"
+
+  differences=0
+  for i in "${!names[@]}"; do
+    want="not installed"; why=
+    if [ "${names[$i]}" = "built-in /code-review" ]; then want="in use"; why="always"
+    elif [ "${names[$i]}" = Codex ]; then [ "$codex_found" = 0 ] || { want="in use"; why="codex on PATH"; }
+    else
+      for n in ${plugin_names[$i]}; do
+        ! grep -qx -- "$n" <<<"$enabled" || { want="in use"; why="$n enabled"; }
+      done
+    fi
+    got=$(reported_as "${patterns[$i]}" < "$work/setup.txt")
+    if { [ "$want" = "in use" ] && [ "$got" = "in use" ]; } || { [ "$want" = "not installed" ] && [ "$got" = skipped ]; }; then
+      echo "  ${names[$i]}: $want${why:+ ($why)}, reported $got"
+    else
+      echo "  ${names[$i]}: $want${why:+ ($why)}, but reported $got" >&2
+      differences=$((differences + 1))
+    fi
+  done
+  written=$(git status --porcelain)
+  if [ "$differences" = 0 ] && [ -z "$written" ]; then
+    echo "PASS: setup-comment-review reported the reviewers in use, skipped the others and wrote nothing."
+    exit 0
+  fi
+  [ "$differences" = 0 ] || echo "FAIL: setup-comment-review reported $differences reviewers otherwise than the plugin list and PATH show." >&2
+  [ -z "$written" ] || echo "FAIL: setup-comment-review wrote to the repo: $(head -3 <<<"$written")" >&2
+  echo "--- setup-comment-review output ---" >&2
+  cat "$work/setup.txt" >&2
+  exit 1
+fi
+
 # Prints the version of the plugin $1 (name@marketplace), or stops when it is not enabled.
 enabled_plugin_version() {
   local plugins entry
@@ -209,16 +304,6 @@ else
   review_prompt="/code-review medium"
   review_tools=("Bash(git:*)" Read Glob Grep Agent Task Skill ReportFindings)
 fi
-
-script_dir=$(cd "$(dirname "$0")" && pwd)
-plugin_dir=$(cd "$script_dir/.." && pwd)
-plugin_version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$plugin_dir/.claude-plugin/plugin.json")
-path_for_claude() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1"; fi; }
-
-work=$(mktemp -d)
-repo="$work/repo"
-cleanup() { if [ "$keep" = 0 ]; then rm -rf "$work"; else echo "kept: $work"; fi; }
-trap cleanup EXIT
 
 echo "comment-hygiene $plugin_version, $reviewer_line, Claude Code $claude_version, model $model, $(date +%Y-%m-%d)"
 

@@ -4,14 +4,18 @@
 # that print $STAND_IN_MATTPOCOCK or $STAND_IN_BUILTIN (a file; unset prints nothing) and exit
 # $STAND_IN_EXIT (default 0). A code-review:code-review run prints a stream-json log instead:
 # $STAND_IN_AGENTS Agent calls (default 0), then $STAND_IN_CODE_REVIEW as the result; with
-# $STAND_IN_POST set it posts, writing "1 0" to the stand-in gh's $STAND_IN_COUNTS. Every -p
-# prompt is appended to $STAND_IN_LOG.
+# $STAND_IN_POST set it posts, writing "1 0" to the stand-in gh's $STAND_IN_COUNTS. With
+# $STAND_IN_PLUGINS (a file) the plugin list is that file's JSON instead, and a
+# setup-comment-review run prints $STAND_IN_SETUP (a file), and writes AGENTS.md when
+# $STAND_IN_SETUP_WRITES is set. Every -p prompt is appended to
+# $STAND_IN_LOG.
 set -euo pipefail
 
 case "$1 ${2:-}" in
   "auth status")
     echo '{ "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty" }'; exit 0 ;;
   "plugin list")
+    [ -z "${STAND_IN_PLUGINS:-}" ] || { cat "$STAND_IN_PLUGINS"; exit 0; }
     echo '[ { "id": "mattpocock-skills@mattpocock", "version": "9.9.9", "scope": "user", "enabled": true },'
     echo '  { "id": "code-review@claude-plugins-official", "version": "8.8.8", "scope": "user", "enabled": true } ]'
     exit 0 ;;
@@ -28,6 +32,9 @@ case "$prompt" in
     echo "# Comment standards" > docs/agents/comment-standards.md
     echo "- Comments: follow docs/agents/comment-standards.md" > CLAUDE.md
     echo "Adopted."; exit 0 ;;
+  /comment-hygiene:setup-comment-review*)
+    [ -z "${STAND_IN_SETUP_WRITES:-}" ] || echo "# Agents" > AGENTS.md
+    [ -z "${STAND_IN_SETUP:-}" ] || cat "$STAND_IN_SETUP" ;;
   /mattpocock-skills:code-review*)
     [ -z "${STAND_IN_MATTPOCOCK:-}" ] || cat "$STAND_IN_MATTPOCOCK" ;;
   /code-review:code-review*)

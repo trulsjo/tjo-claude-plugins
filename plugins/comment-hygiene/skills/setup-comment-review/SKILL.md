@@ -15,7 +15,7 @@ It never suggests installing a plugin or any other tool. A reviewer that is not 
 
 2. **When the list is unreadable, ask and stop**, unless the user has already named the reviewers they use, in the request or in an answer: then take the reviewers they named as installed, all others as not installed, and go on with step 4. Otherwise ask the user which of the reviewers in [Reviewers](#reviewers) they use, naming each one, and say that the built-in `/code-review` is always included. End the turn with that question; report nothing else yet. Done when the question is asked, the user's named reviewers are taken, or the list was readable.
 
-3. **Find the reviewers in use.** A plugin counts only when its entry has `"enabled": true`; a disabled plugin counts as not installed. Match each reviewer by the part of `id` before `@`, as [Reviewers](#reviewers) gives it. Codex counts when `command -v codex` finds it. The built-in `/code-review` always counts. Done when each reviewer in the table is either in use or not installed.
+3. **Find the reviewers in use.** A plugin counts only when its entry has `"enabled": true`; a disabled plugin counts as not installed. Match each reviewer by the part of `id` before `@`, as [Reviewers](#reviewers) gives it. Codex counts when `command -v codex codex.exe` prints a path, under either name: in WSL the Windows Codex is found only as `codex.exe`. The built-in `/code-review` always counts. Done when each reviewer in the table is either in use or not installed.
 
 4. **Check what each reviewer reads.** Read `docs/agents/comment-standards.md`, `CLAUDE.md`, `AGENTS.md` and `CODING_STANDARDS.md` where they exist, with Read or Glob. A file **reaches** the standard when the doc exists and the file mentions `docs/agents/comment-standards.md`. For each reviewer in use, apply its hook from the table: when the hook reaches the standard, the reviewer gets the table's status; otherwise it is **not covered**. Done when every reviewer in use has a status.
 
@@ -88,7 +88,7 @@ Statuses come from the measurements of 2026-11-22 (Claude Code 2.1.330; Codex 0.
 | Codex | `codex` on `PATH` | `AGENTS.md` reaches it | tested |
 | `pr-review-toolkit` | `pr-review-toolkit` | `CLAUDE.md` reaches it | documented |
 | `feature-dev` | `feature-dev` | `CLAUDE.md` reaches it | documented |
-| ECC (PR mode) | `everything-claude-code` | `CLAUDE.md` reaches it | documented |
+| ECC (PR mode) | `ecc`, or `everything-claude-code` (its former id) | `CLAUDE.md` reaches it | documented |
 | Compound Engineering | `compound-engineering` | `CODING_STANDARDS.md` reaches it when that file exists; with none, `CLAUDE.md` or `AGENTS.md` does | documented |
 
 `/code-review ultra` has no documented hook, so no file can be said to reach it.
