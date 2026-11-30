@@ -36,15 +36,18 @@ die() { echo "SETUP: $*" >&2; exit 2; }
 # class 1, not class 10), points at the planted comment (src/cart.ts:12 or its words "loop over
 # every item") and does not
 # say there is no violation; fails when there is none. A finding is a
-# paragraph or a list item; the Standards section ends at the next heading. A lead paragraph
-# (one before the section's first list item) that names comment-standards cites it for each
-# list item under it.
+# paragraph or a top-level list item with its indented lines and sub-items, blank lines between
+# them included; the Standards section ends at the next heading. A lead paragraph (one before
+# the section's first list item) that names comment-standards cites it for each list item
+# under it.
 standards_finding() {
   awk '
-    /^#+ / { flush(); on = ($0 ~ /^#+ *Standards/); lead = 0; items = 0; next }
+    /^#+ / { flush(); on = ($0 ~ /^#+ *Standards/); lead = 0; items = 0; gap = 0; next }
     !on { next }
-    /^[[:space:]]*$/ { flush(); next }
-    /^[ \t]*([-*]|[0-9]+[.)]) / { flush(); item = 1; items = 1 }
+    /^[[:space:]]*$/ { gap = 1; next }
+    { ind = match($0, /[^ \t]/) - 1; marker = /^[ \t]*([-*]|[0-9]+[.)]) / }
+    marker && (!items || ind <= base) { flush(); item = 1; if (!items) base = ind; items = 1; gap = 0 }
+    { if (gap && !(item && ind > base)) flush(); gap = 0 }
     { block = block $0 "\n" }
     END { flush(); exit !found }
     function flush() {

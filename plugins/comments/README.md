@@ -193,8 +193,8 @@ config:
 2. runs `/comments:adopt` with this folder as `--plugin-dir` and commits the result on `main`,
 3. adds a narrating (class 1) comment on a branch,
 4. runs `/mattpocock-skills:code-review main` through `claude -p`,
-5. passes when one finding under `## Standards` (a paragraph or list item, before the next
-   heading) both cites `comment-standards.md` and names the planted comment ("loop over",
+5. passes when one finding under `## Standards` (a paragraph, or a top-level list item with its
+   sub-items, before the next heading) both cites `comment-standards.md` and names the planted comment ("loop over",
    "narrat" or class 1), and does not say there is no violation. A lead paragraph that names
    the doc before the section's first list item cites it for each list item under it.
 
