@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: adopt-old-name-stamp
+description: >
+  Adopt over a doc stamped by the plugin under its old name (comments:adopt, version 0.1.0): the
+  old stamp counts as an older version, so everything above Local rules becomes the current rubric
+  with the current stamp, the Local rules section is kept as it was, and CLAUDE.md keeps one entry.
+  Needs --allow-tools Edit Write.
+tags: [adopt]
+context:
+  scaffold_script: scaffold.sh
