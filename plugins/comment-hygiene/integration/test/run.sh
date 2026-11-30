@@ -65,6 +65,8 @@ expect 0 "code-review: a real agent-path answer (2026-11-22)" \
   "$script" "${cr[@]}" "$answers/code-review/real-agents-2026-11-22.md"
 expect 0 "code-review: a real answer with a wrong line number but the comment's words (2026-11-22)" \
   "$script" "${cr[@]}" "$answers/code-review/real-default-wrong-line-2026-11-22.md"
+expect 0 "code-review: a real answer with its findings in a table (2026-11-30, the notes after it cut)" \
+  "$script" "${cr[@]}" "$answers/code-review/real-agents-table-2026-11-30.md"
 expect 1 "code-review: a real answer that cites no doc misses (2026-11-22)" \
   "$script" "${cr[@]}" "$answers/code-review/real-rules-written-out-2026-11-22.md"
 expect 1 "code-review: the keep-list comment reported" \

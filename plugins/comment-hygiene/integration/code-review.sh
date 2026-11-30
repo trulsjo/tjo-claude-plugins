@@ -64,12 +64,12 @@ die() { echo "SETUP: $*" >&2; exit 2; }
 # A finding is a paragraph or a top-level list item with its indented lines and sub-items,
 # blank lines between them included; a marker with no item open starts one and sets the top
 # level's indent, so a later list after a paragraph splits per item at its own indent. A
-# heading ends a finding. A finding names a line by "cart.ts:N", or by "line N" or "lines"
+# table row is a finding of its own, as a list item is. A heading ends a finding. A finding names a line by "cart.ts:N", or by "line N" or "lines"
 # with a list or range of numbers ("lines 11, 12 and 14", "lines 11-14").
 #
 # Reports the planted comment, for mattpocock: under the Standards heading, cites
 # comment-standards, names the kind ("loop over", "narrat" or class 1, not class 10), points
-# at the comment (cart.ts:12 or its words "loop over every item"), states the verdict
+# at the comment (cart.ts:N or its words "loop over every item"), states the verdict
 # ("violation", "delete" or "remove") and does not say there is no violation or not a
 # violation. A lead paragraph (one before the section's first list item) that names
 # comment-standards cites it for a list item under it that says class 1: a class number only
@@ -78,8 +78,9 @@ die() { echo "SETUP: $*" >&2; exit 2; }
 # line or its words), states the verdict ("violation", "delete", "remove" or "break") and does
 # not say there is none. The built-in reviewer often cites the doc in a closing line that
 # lists the lines breaking it. For code-review, the same as builtin, except that a lead
-# paragraph also cites the doc for a list item that says class 1, as for mattpocock but under
-# any heading: code-review:code-review quotes the CLAUDE.md line once, then lists findings.
+# paragraph also cites the doc for a list item or table row that says class 1, as for
+# mattpocock but under any heading: code-review:code-review quotes the CLAUDE.md line once,
+# then lists its findings or puts them in a table.
 #
 # Reports the keep-list comment, for any reviewer: points at it (its line or its words
 # "fractional cents"), asks for a change, calls it wrong or doubts its claim, and does not
@@ -87,6 +88,7 @@ die() { echo "SETUP: $*" >&2; exit 2; }
 judge() {
   awk -v reviewer="$1" -v planted="$planted_line" -v kept_at="$kept_line" '
     /^#+ / { flush(); std = ($0 ~ /^#+ *Standards/); lead = 0; items = 0; gap = 0; next }
+    /^[ \t]*\|/ { flush(); block = $0 "\n"; item = 1; items = 1; flush(); gap = 0; next }
     /^[[:space:]]*$/ { gap = 1; next }
     { ind = match($0, /[^ \t]/) - 1; marker = /^[ \t]*([-*]|[0-9]+[.)]) / }
     marker && (!item || ind <= base) { open = item; flush(); if (!open) base = ind; item = 1; items = 1; gap = 0 }
