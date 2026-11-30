@@ -1,4 +1,4 @@
-<!-- Installed by comment-hygiene:adopt-comment-standard from the comment-hygiene plugin, version 0.2.0. Re-running adopt-comment-standard with a newer version replaces everything above "## Local rules"; add this repo's own rules under that heading. -->
+<!-- Installed by comment-hygiene:adopt-comment-standard from the comment-hygiene plugin, version 0.3.0. Re-running adopt-comment-standard with a newer version replaces everything above "## Local rules"; add this repo's own rules under that heading. -->
 
 # Coding standard: comments
 
