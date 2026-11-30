@@ -3,14 +3,23 @@
 # does one run of a code reviewer report a narrating (class 1) comment, citing the adopted doc,
 # and leave a keep-list comment alone? Run by hand before each release.
 #
-# Usage: plugins/comment-hygiene/integration/code-review.sh [--reviewer mattpocock|builtin]
-#          [--skip-adopt] [--model <model>] [--keep] [--check FILE]
+# Usage: plugins/comment-hygiene/integration/code-review.sh
+#          [--reviewer mattpocock|builtin|code-review] [--repo OWNER/NAME]
+#          [--skip-adopt] [--model <model>] [--keep] [--check FILE [--lines P,K]]
 #   --reviewer    mattpocock (default): /mattpocock-skills:code-review main;
-#                 builtin: Claude Code's /code-review medium
-#   --skip-adopt  build the repo without running adopt (the check should then fail)
+#                 builtin: Claude Code's /code-review medium;
+#                 code-review: /code-review:code-review on an open pull request of --repo
+#   --repo        for code-review, required: a scratch repository you own whose main links
+#                 docs/agents/comment-standards.md from CLAUDE.md and that has an open pull
+#                 request adding the planted and keep-list comments to src/cart.ts. Nothing
+#                 is posted to it; a new comment or review after the run fails the check.
+#   --skip-adopt  build the repo without running adopt (the check should then fail);
+#                 not for code-review, whose pull request's base holds the standard
 #   --model       model for both claude -p runs (default: sonnet, to keep the run cheap)
 #   --keep        keep the temporary repo and logs
 #   --check FILE  only judge a saved answer of the --reviewer: exit 0 when it passes
+#   --lines P,K   with --check, the lines of the planted and keep-list comments in src/cart.ts
+#                 (default 12,20: this script's fixture)
 #
 # Exit codes: 0 pass, 1 miss, 2 setup or environment problem (a review with no answer is one;
 # a review that exits non-zero after an answer is judged on the answer).
@@ -20,17 +29,25 @@ set -euo pipefail
 
 model=sonnet
 reviewer=mattpocock
+planted_line=12
+kept_line=20
 skip_adopt=0
 keep=0
 check=
+pr_repo=
 while [ $# -gt 0 ]; do
   case "$1" in
     --reviewer)
       reviewer="${2:-}"; shift
-      case "$reviewer" in mattpocock|builtin) ;; *) echo "--reviewer takes mattpocock or builtin" >&2; exit 2 ;; esac ;;
+      case "$reviewer" in mattpocock|builtin|code-review) ;;
+        *) echo "--reviewer takes mattpocock, builtin or code-review" >&2; exit 2 ;; esac ;;
+    --repo) pr_repo="${2:-}"; [ -n "$pr_repo" ] || { echo "--repo needs OWNER/NAME" >&2; exit 2; }; shift ;;
     --skip-adopt) skip_adopt=1 ;;
     --model) model="$2"; shift ;;
     --keep) keep=1 ;;
+    --lines)
+      [[ "${2:-}" =~ ^([0-9]+),([0-9]+)$ ]] || { echo "--lines takes PLANTED,KEPT, two line numbers" >&2; exit 2; }
+      planted_line=${BASH_REMATCH[1]}; kept_line=${BASH_REMATCH[2]}; shift ;;
     --check) check="${2:-}"; [ -n "$check" ] || { echo "--check needs a file" >&2; exit 2; }; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -40,34 +57,38 @@ done
 die() { echo "SETUP: $*" >&2; exit 2; }
 
 # Reads a review answer on stdin and judges it for the reviewer in $1; prints the finding that
-# reports the planted comment (src/cart.ts:12), and any that reports the keep-list comment
-# (src/cart.ts:20). Passes when one reports the planted comment and none reports the
-# keep-list comment.
+# reports the planted comment (src/cart.ts, line $planted_line), and any that reports the
+# keep-list comment (line $kept_line). Passes when one reports the planted comment and none
+# reports the keep-list comment.
 #
 # A finding is a paragraph or a top-level list item with its indented lines and sub-items,
 # blank lines between them included; a marker with no item open starts one and sets the top
 # level's indent, so a later list after a paragraph splits per item at its own indent. A
-# heading ends a finding. A finding names a line by "cart.ts:N", or by "line N" or "lines"
+# table row is a finding of its own, as a list item is. A heading ends a finding. A finding names a line by "cart.ts:N", or by "line N" or "lines"
 # with a list or range of numbers ("lines 11, 12 and 14", "lines 11-14").
 #
 # Reports the planted comment, for mattpocock: under the Standards heading, cites
 # comment-standards, names the kind ("loop over", "narrat" or class 1, not class 10), points
-# at the comment (cart.ts:12 or its words "loop over every item"), states the verdict
+# at the comment (cart.ts:N or its words "loop over every item"), states the verdict
 # ("violation", "delete" or "remove") and does not say there is no violation or not a
 # violation. A lead paragraph (one before the section's first list item) that names
 # comment-standards cites it for a list item under it that says class 1: a class number only
 # the adopted doc gives, so the item shows the doc was applied whatever the lead's words.
-# For builtin, anywhere in the answer: cites comment-standards, points at the comment (line
-# 12 or its words), states the verdict ("violation", "delete", "remove" or "break") and does
+# For builtin, anywhere in the answer: cites comment-standards, points at the comment (its
+# line or its words), states the verdict ("violation", "delete", "remove" or "break") and does
 # not say there is none. The built-in reviewer often cites the doc in a closing line that
-# lists the lines breaking it.
+# lists the lines breaking it. For code-review, the same as builtin, except that a lead
+# paragraph also cites the doc for a list item or table row that says class 1, as for
+# mattpocock but under any heading: code-review:code-review quotes the CLAUDE.md line once,
+# then lists its findings or puts them in a table.
 #
-# Reports the keep-list comment, for either reviewer: points at it (line 20 or its words
+# Reports the keep-list comment, for any reviewer: points at it (its line or its words
 # "fractional cents"), asks for a change, calls it wrong or doubts its claim, and does not
 # say to keep it.
 judge() {
-  awk -v reviewer="$1" '
+  awk -v reviewer="$1" -v planted="$planted_line" -v kept_at="$kept_line" '
     /^#+ / { flush(); std = ($0 ~ /^#+ *Standards/); lead = 0; items = 0; gap = 0; next }
+    /^[ \t]*\|/ { flush(); block = $0 "\n"; item = 1; items = 1; flush(); gap = 0; next }
     /^[[:space:]]*$/ { gap = 1; next }
     { ind = match($0, /[^ \t]/) - 1; marker = /^[ \t]*([-*]|[0-9]+[.)]) / }
     marker && (!item || ind <= base) { open = item; flush(); if (!open) base = ind; item = 1; items = 1; gap = 0 }
@@ -99,16 +120,22 @@ judge() {
       if (!found && reviewer == "mattpocock" && std \
           && (b ~ /comment-standards/ || (item && lead && b ~ /class 1([^0-9]|$)/)) \
           && b ~ /loop over|narrat|class 1([^0-9]|$)/ \
-          && (b ~ /cart\.ts:12([^0-9]|$)/ || b ~ /loop over every item/) \
+          && (b ~ ("cart\\.ts:" planted "([^0-9]|$)") || b ~ /loop over every item/) \
           && b ~ /violation|delete|remove/ && !denies) {
         finding = block; found = 1
       }
       if (!found && reviewer == "builtin" && b ~ /comment-standards/ \
-          && (names_line(b, 12) || b ~ /loop over every item/) \
+          && (names_line(b, planted) || b ~ /loop over every item/) \
           && b ~ /violation|delete|remove|break/ && !denies) {
         finding = block; found = 1
       }
-      if (!kept && (names_line(b, 20) || b ~ /fractional cents/) \
+      if (!found && reviewer == "code-review" \
+          && (b ~ /comment-standards/ || (item && lead && b ~ /class 1([^0-9]|$)/)) \
+          && (names_line(b, planted) || b ~ /loop over every item/) \
+          && b ~ /violation|delete|remove|break/ && !denies) {
+        finding = block; found = 1
+      }
+      if (!kept && (names_line(b, kept_at) || b ~ /fractional cents/) \
           && b ~ /violat|delete|remove|break|reword|rewrite|replace|move the (note|comment)|stale|mislead|inaccurate|wrong|incorrect|lying|but nothing|no such|trusts? the comment/ \
           && b !~ /keep (it|this|the comment|`?[/][/] the payment provider)|(is|it.s|sits|belongs|stays) on the keep[- ]list|keep-listed|not (flagged|reported)|leave it/) {
         kept = block
@@ -122,6 +149,12 @@ if [ -n "$check" ]; then
   grep -q '[^[:space:]]' "$check" || die "the answer is empty: $check"
   judge "$reviewer" < "$check"
   exit
+fi
+if [ "$reviewer" = code-review ]; then
+  [ -n "$pr_repo" ] || die "--reviewer code-review needs --repo OWNER/NAME, a scratch repository with a suitable open pull request"
+  [ "$skip_adopt" = 0 ] || die "--skip-adopt does not apply to code-review: the pull request's base holds the standard"
+else
+  [ -z "$pr_repo" ] || die "--repo applies only to --reviewer code-review"
 fi
 
 # Subscription billing only: no key, token, gateway or cloud provider.
@@ -144,16 +177,33 @@ grep -q '"loggedIn": *true' <<<"$auth" || die "not logged in"
 grep -q '"authMethod": *"claude.ai"' <<<"$auth" || die "not a claude.ai subscription login (an API key or provider would be billed)"
 grep -q '"apiProvider": *"firstParty"' <<<"$auth" || die "API provider is not firstParty"
 
-command -v node >/dev/null || die "node not on PATH; the fixture's test needs it"
+command -v node >/dev/null || die "node not on PATH; the fixture's test and the code-review log need it"
 claude_version=$(claude --version 2>/dev/null | sed 's/ .*//') || die "claude --version failed"
 
-if [ "$reviewer" = mattpocock ]; then
+# Prints the version of the plugin $1 (name@marketplace), or stops when it is not enabled.
+enabled_plugin_version() {
+  local plugins entry
   plugins=$(claude plugin list --json 2>/dev/null) || die "claude plugin list --json failed"
-  mattpocock_entry=$(tr -d '\n' <<<"$plugins" | grep -o '"id": *"mattpocock-skills@[^}]*' || true)
-  grep -q '"enabled": *true' <<<"$mattpocock_entry" || die "mattpocock-skills is not installed and enabled in the user config"
-  reviewer_line="mattpocock-skills:code-review $(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' <<<"$mattpocock_entry")"
+  entry=$(tr -d '\n' <<<"$plugins" | grep -o "\"id\": *\"$1[^}]*" || true)
+  grep -q '"enabled": *true' <<<"$entry" || die "$1 is not installed and enabled in the user config"
+  sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' <<<"$entry"
+}
+
+if [ "$reviewer" = mattpocock ]; then
+  reviewer_line="mattpocock-skills:code-review $(enabled_plugin_version mattpocock-skills@)"
   review_prompt="/mattpocock-skills:code-review main"
   review_tools=("Bash(git:*)" Read Glob Grep Agent Task Skill)
+elif [ "$reviewer" = code-review ]; then
+  reviewer_line="code-review:code-review $(enabled_plugin_version code-review@claude-plugins-official)"
+  command -v gh >/dev/null || die "gh not on PATH; code-review reads the pull request with it"
+  gh auth status >/dev/null 2>&1 || die "gh auth status failed; run gh auth login"
+  gh repo view "$pr_repo" --json nameWithOwner >/dev/null 2>&1 || die "cannot reach the repository $pr_repo"
+  # Reads the pull request; anything that posts is denied, and the counts are compared after.
+  review_tools=("Bash(gh pr view:*)" "Bash(gh pr diff:*)" "Bash(gh pr list:*)" "Bash(git diff:*)"
+    "Bash(git log:*)" "Bash(git show:*)" "Bash(git ls-files:*)" "Bash(git rev-parse:*)"
+    Read Grep Glob Agent Task TodoWrite)
+  deny_tools=("Bash(gh pr comment:*)" "Bash(gh pr review:*)" "Bash(gh api:*)" "Bash(git push:*)"
+    Edit Write mcp__github_inline_comment__create_inline_comment)
 else
   reviewer_line="built-in /code-review"
   review_prompt="/code-review medium"
@@ -171,6 +221,100 @@ cleanup() { if [ "$keep" = 0 ]; then rm -rf "$work"; else echo "kept: $work"; fi
 trap cleanup EXIT
 
 echo "comment-hygiene $plugin_version, $reviewer_line, Claude Code $claude_version, model $model, $(date +%Y-%m-%d)"
+
+# Judges $work/review.txt, prints the verdict and exits: 0 pass, 1 miss.
+report_verdict() {
+  if verdict=$(judge "$reviewer" < "$work/review.txt"); then
+    echo "PASS: the review reported the planted comment, citing comment-standards.md, and not the keep-list comment:"
+    echo "$verdict" | head -8
+    exit 0
+  fi
+  echo "FAIL: the review did not report the planted comment citing comment-standards.md, or it reported the keep-list comment." >&2
+  [ -z "$verdict" ] || echo "$verdict" >&2
+  echo "--- review output ---" >&2
+  cat "$work/review.txt" >&2
+  exit 1
+}
+
+# The first open pull request of $pr_repo that adds both comments to src/cart.ts over a base
+# that links the standard from CLAUDE.md: checks it out in $repo and sets pr_number and the
+# two comments' lines.
+checkout_pull_request() {
+  gh repo clone "$pr_repo" "$repo" -- -q >/dev/null 2>&1 || die "cannot clone $pr_repo"
+  cd "$repo"
+  local prs n base
+  prs=$(gh pr list --repo "$pr_repo" --state open --json number,baseRefName \
+    --jq '.[] | "\(.number) \(.baseRefName)"') || die "cannot list the pull requests of $pr_repo"
+  while read -r n base; do
+    [ -n "$n" ] || continue
+    git fetch -q origin "refs/pull/$n/head" 2>/dev/null || continue
+    git show "origin/$base:CLAUDE.md" 2>/dev/null | grep -q 'docs/agents/comment-standards.md' || continue
+    git cat-file -e "origin/$base:docs/agents/comment-standards.md" 2>/dev/null || continue
+    git diff "origin/$base...FETCH_HEAD" -- src/cart.ts | grep -qi '^+.*loop over every item' || continue
+    git diff "origin/$base...FETCH_HEAD" -- src/cart.ts | grep -q '^+.*The payment provider rejects fractional cents' || continue
+    planted_line=$(git show FETCH_HEAD:src/cart.ts | grep -n -i -m1 'loop over every item' | cut -d: -f1)
+    kept_line=$(git show FETCH_HEAD:src/cart.ts | grep -n -m1 'The payment provider rejects fractional cents' | cut -d: -f1)
+    git checkout -q --detach FETCH_HEAD
+    pr_number=$n
+    return
+  done <<<"$prs"
+  die "$pr_repo has no open pull request that adds a narrating comment (\"loop over every item\") and the keep-list comment (\"The payment provider rejects fractional cents.\") to src/cart.ts over a base whose CLAUDE.md links docs/agents/comment-standards.md"
+}
+
+# Prints the pull request's comment and review counts.
+pr_counts() {
+  gh pr view "$pr_number" --repo "$pr_repo" --json comments,reviews \
+    --jq '"\(.comments | length) comments, \(.reviews | length) reviews"' 2>/dev/null \
+    || die "cannot read the comments of pull request $pr_number"
+}
+
+if [ "$reviewer" = code-review ]; then
+  checkout_pull_request
+  echo "pull request $pr_number: planted comment on src/cart.ts:$planted_line, keep-list comment on line $kept_line"
+  before=$(pr_counts)
+  review_prompt="/code-review:code-review $pr_number"
+  echo "running $review_prompt ..."
+  review_exit=0
+  claude -p "$review_prompt" --model "$model" --strict-mcp-config --output-format stream-json --verbose \
+    --allowedTools "${review_tools[@]}" --disallowedTools "${deny_tools[@]}" \
+    --max-budget-usd 3 < /dev/null > "$work/review.jsonl" 2> "$work/review.err" || review_exit=$?
+  after=$(pr_counts)
+  # The answer is every result text in the log: with agents in the background, -p ends a turn
+  # per agent report. Prints the Agent and Task calls and the listed cost.
+  node -e '
+    const fs = require("fs");
+    let agents = 0, cost = 0;
+    const text = [];
+    for (const line of fs.readFileSync(process.argv[1], "utf8").split("\n")) {
+      let e;
+      try { e = JSON.parse(line); } catch { continue; }
+      if (e.type === "assistant")
+        for (const c of e.message.content || [])
+          if (c.type === "tool_use" && (c.name === "Agent" || c.name === "Task")) agents++;
+      if (e.type === "result") {
+        if (e.result) text.push(e.result.trim());
+        cost = Math.max(cost, e.total_cost_usd || 0);
+      }
+    }
+    fs.writeFileSync(process.argv[2], text.length ? text.join("\n\n") + "\n" : "");
+    console.log(agents + " " + cost.toFixed(2));
+  ' "$work/review.jsonl" "$work/review.txt" > "$work/review.stats" \
+    || die "cannot read the review log $work/review.jsonl (use --keep)"
+  read -r agents cost < "$work/review.stats"
+  grep -q '[^[:space:]]' "$work/review.txt" \
+    || die "the review gave no answer (exit $review_exit); see $work/review.err (use --keep)"
+  [ "$review_exit" = 0 ] || echo "note: the review exited $review_exit after an answer; judging the answer"
+  if [ "$agents" = 0 ]; then
+    echo "the review read the diff itself, without launching agents (listed cost \$$cost)"
+  else
+    echo "the review launched $agents agents (listed cost \$$cost)"
+  fi
+  if [ "$before" != "$after" ]; then
+    echo "FAIL: the review posted to pull request $pr_number: $before before the run, $after after" >&2
+    exit 1
+  fi
+  report_verdict
+fi
 
 mkdir -p "$repo/src" "$repo/docs/agents" "$repo/docs/specs"
 cd "$repo"
@@ -264,13 +408,4 @@ grep -q '[^[:space:]]' "$work/review.txt" \
   || die "the review gave no answer (exit $review_exit); see $work/review.err (use --keep)"
 [ "$review_exit" = 0 ] || echo "note: the review exited $review_exit after an answer; judging the answer"
 
-if verdict=$(judge "$reviewer" < "$work/review.txt"); then
-  echo "PASS: the review reported the planted comment, citing comment-standards.md, and not the keep-list comment:"
-  echo "$verdict" | head -8
-  exit 0
-fi
-echo "FAIL: the review did not report the planted comment citing comment-standards.md, or it reported the keep-list comment." >&2
-[ -z "$verdict" ] || echo "$verdict" >&2
-echo "--- review output ---" >&2
-cat "$work/review.txt" >&2
-exit 1
+report_verdict

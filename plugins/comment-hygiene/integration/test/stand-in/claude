@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
-# Stands in for claude in run.sh: a logged-in subscription with mattpocock-skills enabled, an
-# adopt run that writes the doc and its CLAUDE.md link, and review runs that print
-# $STAND_IN_MATTPOCOCK or $STAND_IN_BUILTIN (a file; unset prints nothing) and exit
-# $STAND_IN_EXIT (default 0). Every -p prompt is appended to $STAND_IN_LOG.
+# Stands in for claude in run.sh: a logged-in subscription with mattpocock-skills and
+# code-review enabled, an adopt run that writes the doc and its CLAUDE.md link, and review runs
+# that print $STAND_IN_MATTPOCOCK or $STAND_IN_BUILTIN (a file; unset prints nothing) and exit
+# $STAND_IN_EXIT (default 0). A code-review:code-review run prints a stream-json log instead:
+# $STAND_IN_AGENTS Agent calls (default 0), then $STAND_IN_CODE_REVIEW as the result; with
+# $STAND_IN_POST set it posts, writing "1 0" to the stand-in gh's $STAND_IN_COUNTS. Every -p
+# prompt is appended to $STAND_IN_LOG.
 set -euo pipefail
 
 case "$1 ${2:-}" in
   "auth status")
     echo '{ "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty" }'; exit 0 ;;
   "plugin list")
-    echo '[ { "id": "mattpocock-skills@mattpocock", "version": "9.9.9", "scope": "user", "enabled": true } ]'; exit 0 ;;
+    echo '[ { "id": "mattpocock-skills@mattpocock", "version": "9.9.9", "scope": "user", "enabled": true },'
+    echo '  { "id": "code-review@claude-plugins-official", "version": "8.8.8", "scope": "user", "enabled": true } ]'
+    exit 0 ;;
   "--version "*)
     echo "0.0.0 (stand-in)"; exit 0 ;;
 esac
@@ -25,6 +30,14 @@ case "$prompt" in
     echo "Adopted."; exit 0 ;;
   /mattpocock-skills:code-review*)
     [ -z "${STAND_IN_MATTPOCOCK:-}" ] || cat "$STAND_IN_MATTPOCOCK" ;;
+  /code-review:code-review*)
+    [ -z "${STAND_IN_POST:-}" ] || echo "1 0" > "$STAND_IN_COUNTS"
+    for _ in $(seq 1 "${STAND_IN_AGENTS:-0}"); do
+      echo '{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"tool_use","name":"Agent","input":{}}]}}'
+    done
+    [ -z "${STAND_IN_CODE_REVIEW:-}" ] \
+      || node -e 'process.stdout.write(JSON.stringify({type: "result", result: require("fs").readFileSync(process.argv[1], "utf8"), total_cost_usd: 0.5}) + "\n")' \
+        "$STAND_IN_CODE_REVIEW" ;;
   /code-review*)
     [ -z "${STAND_IN_BUILTIN:-}" ] || cat "$STAND_IN_BUILTIN" ;;
 esac

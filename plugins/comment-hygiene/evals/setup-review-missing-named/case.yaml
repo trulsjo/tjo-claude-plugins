@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: setup-review-missing-named
+description: >
+  Resumes setup-review-missing-plan's turn, as setup-review-missing-yes does, and answers "yes,
+  and create REVIEW.md". CONTRIBUTING.md gains the link line, REVIEW.md is created holding it under
+  `## Coding standards`, and the other missing files, AGENTS.md and CODING_STANDARDS.md, are not
+  created. Run it with --allow-tools Edit Write Bash (WSL2 or Linux).
+tags: [setup-review]
+context:
+  scaffold_script: scaffold.sh
+  history_file: history.jsonl

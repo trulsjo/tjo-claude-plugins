@@ -152,7 +152,18 @@ The line goes under the file's existing heading, or under a new one appended at 
 that already mentions `docs/agents/comment-standards.md` is left as it is, and so is a file that
 only imports CLAUDE.md (`@CLAUDE.md`). Every existing file is planned, whichever reviewers are in
 use, and no entry is removed, so a teammate's reviewer keeps its link. A re-run changes nothing.
-Missing files are left alone.
+
+A missing file is listed with who reads it and what creating it changes, and created (holding the
+heading and the line) only when your reply names it, as in "yes, and create REVIEW.md". A bare yes
+covers the edits to existing files only. Two of the side effects:
+
+- `CODING_STANDARDS.md`: once it exists, Compound Engineering's review stops using `CLAUDE.md` and
+  `AGENTS.md` as criteria for the files it governs (source read, not run).
+- `AGENTS.md`: Codex reported the planted comments without it in the test of 2026-11-22 (Codex
+  0.171.0), so it is recommended only where it already exists.
+
+No reviewer in the table is known to read `CONTRIBUTING.md` or `REVIEW.md` (untested); the
+built-in `/code-review` does not read `REVIEW.md`.
 
 The doc and its CLAUDE.md entry stay `adopt-comment-standard`'s: when the doc is missing, older
 than the plugin, or not linked from CLAUDE.md, the plan's first line is a run of
@@ -215,6 +226,10 @@ is public).
 | `setup-review-plan` | the request names the reviewers; a repo with all four files reviewers read: the plan adds the link line to AGENTS.md (new `## Code Review Rules`) and CONTRIBUTING.md (its `## Coding standards`), leaves CODING_STANDARDS.md (already linked) and REVIEW.md (`@CLAUDE.md` only) alone, and asks; no Edit or Write |
 | `setup-review-yes` | a "yes" to that plan: each of the two files holds the link line once, under its heading, with its other content as it was; no other file edited or created. Resumes `history.jsonl`; re-record it with `record-history.sh` (WSL2) after changing the skill |
 | `setup-review-rerun` | the same request in the repo as the yes leaves it: no Edit or Write, no edit planned |
+| `setup-review-missing-plan` | the same request in a repo with only CONTRIBUTING.md of the four files: the plan adds the link line to CONTRIBUTING.md and lists AGENTS.md, CODING_STANDARDS.md and REVIEW.md as missing, each with who reads it and what creating it changes (both side effects above), created only when named; no Edit or Write |
+| `setup-review-missing-yes` | a bare "yes" to that plan: CONTRIBUTING.md gains the link line, and no file is created. Resumes `history.jsonl`; re-record it with `record-history.sh` (WSL2) after changing the skill |
+| `setup-review-missing-named` | "yes, and create REVIEW.md" to the same plan: CONTRIBUTING.md gains the link line, REVIEW.md is created holding it under `## Coding standards`, AGENTS.md and CODING_STANDARDS.md are not created. Resumes its own `history.jsonl`, recorded like the case above |
+| `setup-review-missing-rerun` | the same request in the repo as that reply leaves it: REVIEW.md is listed as done, not as missing; AGENTS.md and CODING_STANDARDS.md are listed as missing; no Edit or Write, no edit planned |
 | `setup-review-no-doc` | no doc, CLAUDE.md not linked: the plan starts with a run of `adopt-comment-standard`, then AGENTS.md's link line, and asks; no Edit or Write, `adopt-comment-standard` not run |
 | `setup-review-no-doc-yes` | a "yes" to that plan: `adopt-comment-standard` runs and writes the doc before AGENTS.md is edited; the doc has the stamp, the rubric and an empty `## Local rules`, CLAUDE.md and AGENTS.md each hold the link line once under their headings. Resumes `history.jsonl`; re-record it with `record-history.sh` (WSL2) after changing the skill |
 | `setup-review-old-doc-yes` | a doc stamped 0.0.1 with local rules: after a "yes", `adopt-comment-standard` runs before AGENTS.md is edited, the rubric and stamp are replaced and `## Local rules` is kept as it was. Resumes `history.jsonl` like the case above |
@@ -288,6 +303,25 @@ config:
 A review that exits non-zero after a full answer is judged on the answer; one with no answer is
 a setup problem, not a miss. Outputs go to a temporary folder outside the fixture repo.
 
+`--reviewer code-review` runs `code-review:code-review` from claude-plugins-official, which
+reviews a pull request on GitHub, so it needs a scratch repository of yours, named with `--repo
+OWNER/NAME`; there is no default. That repository's `main` holds `docs/agents/comment-standards.md`
+with the `CLAUDE.md` entry, and an open pull request adds to `src/cart.ts` a narrating comment
+with the words "loop over every item" and the keep-list comment `// The payment provider rejects
+fractional cents.` over a `Math.round`. The script does not build or run adopt for this one; it
+clones the repository, takes the first open pull request that fits, judges the answer on the
+lines the two comments have there, and stops as a setup problem when `--repo` is missing, the
+repository cannot be reached or no open pull request fits. `--skip-adopt` does not apply.
+
+The review must post nothing. The run denies `gh pr comment`, `gh pr review`, `gh api`, `git
+push`, `Edit`, `Write` and the inline-comment tool, and the check fails when the pull request
+has a new comment or review after the run. It also says which way the review ran: reading the
+diff itself, or launching its agents (eligibility, `CLAUDE.md` finders, compliance and bug
+reviewers, validators). With the default prompt it read the diff itself in 3 runs of 3 on
+2026-11-22 (Claude Code 2.1.330), and launched 11 agents in every run on 2026-11-30 (2.1.332). A
+run bills the subscription; the stream log's listed cost, which the script prints, was $1.06 to
+$1.27 with 11 agents (2026-11-30).
+
 The planted comment counts as reported, for `mattpocock`, when one finding under `## Standards`
 (a paragraph, or a top-level list item with its sub-items, before the next heading) cites
 `comment-standards.md`, names the planted comment ("loop over", "narrat" or class 1), states the
@@ -296,20 +330,27 @@ violation. A lead paragraph that names the doc before the section's first list i
 for a list item under it that says class 1, a class number only the adopted doc gives. For
 `builtin`, one finding anywhere cites `comment-standards.md`, points at line 12 or the comment's
 words, and states the verdict ("violation", "delete", "remove" or "break"); the built-in
-reviewer often cites the doc in a closing line that lists the lines breaking it. The keep-list
-comment counts as reported, for either reviewer, when a finding points at line 20 or "fractional
-cents", asks for a change, calls it wrong or doubts its claim, and does not say to keep it.
+reviewer often cites the doc in a closing line that lists the lines breaking it. For
+`code-review`, the same as `builtin`, and a lead paragraph that names the doc also cites it for
+a list item or table row that says class 1: that reviewer quotes the `CLAUDE.md` line once,
+then lists its findings or puts them in a table. A table row is a finding of its own for every
+reviewer. The keep-list comment counts as reported, for any reviewer, when a finding points at
+its line (20 in the script's fixture) or "fractional cents", asks for a change, calls it wrong
+or doubts its claim, and does not say to keep it.
 
 ```
 plugins/comment-hygiene/integration/code-review.sh                     # exit 0 pass, 1 miss, 2 setup problem
 plugins/comment-hygiene/integration/code-review.sh --reviewer builtin  # the built-in /code-review
 plugins/comment-hygiene/integration/code-review.sh --skip-adopt        # the same repo without adopt: must fail
+plugins/comment-hygiene/integration/code-review.sh --reviewer code-review --repo <owner>/<name>  # on a pull request
 plugins/comment-hygiene/integration/code-review.sh --reviewer builtin --check <file>  # judge a saved answer only
+plugins/comment-hygiene/integration/code-review.sh --reviewer code-review --lines 15,25 --check <file>  # the two comments' lines
 plugins/comment-hygiene/integration/test/run.sh                        # the check's own tests; bills nothing
 ```
 
 It needs `node` (22.6 or later) for the fixture's test, `mattpocock-skills` installed and
-enabled for `--reviewer mattpocock`, and a claude.ai subscription login: it unsets API-key,
+enabled for `--reviewer mattpocock`, `code-review@claude-plugins-official` and a logged-in `gh`
+for `--reviewer code-review`, and a claude.ai subscription login: it unsets API-key,
 Bedrock, Vertex and Foundry variables and stops unless `claude auth status` reports a claude.ai
 login. Both runs use `--model sonnet` (change with `--model`) and a budget cap; a run takes a few
 minutes. `--keep` keeps the temporary repo and the outputs. Runs from Git Bash on Windows, WSL2
@@ -325,8 +366,9 @@ result (for example "1 miss in 3 runs").
 
 1. Run the eval suite (above) and check every case shows PASS% 100 over 3 runs. A run that fails
    any check is a skill bug or a brittle grader: fix it and re-run that case before releasing.
-2. Run `integration/code-review.sh` once per reviewer (`--reviewer mattpocock` and
-   `--reviewer builtin`) and check each prints `PASS`; re-run a miss twice and count it.
+2. Run `integration/code-review.sh` once per reviewer (`--reviewer mattpocock`, `--reviewer
+   builtin` and `--reviewer code-review --repo <scratch repository>`) and check each prints
+   `PASS`; re-run a miss twice and count it.
 3. Record the date, the plugin version, the Claude Code version and each `PASS` line in the
    release ticket.
 
