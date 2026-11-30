@@ -270,10 +270,10 @@ The review must post nothing. The run denies `gh pr comment`, `gh pr review`, `g
 push`, `Edit`, `Write` and the inline-comment tool, and the check fails when the pull request
 has a new comment or review after the run. It also says which way the review ran: reading the
 diff itself, or launching its agents (eligibility, `CLAUDE.md` finders, compliance and bug
-reviewers, validators). With the default prompt it has read the diff itself on this small pull
-request (2026-11-22, 3 runs of 3). A run bills the subscription; the stream log's listed cost,
-which the script prints, was about $1.20 on the agent path (11 agents) and is lower without
-agents.
+reviewers, validators). With the default prompt it read the diff itself in 3 runs of 3 on
+2026-11-22 (Claude Code 2.1.330), and launched 11 agents in every run on 2026-11-30 (2.1.332). A
+run bills the subscription; the stream log's listed cost, which the script prints, was $1.06 to
+$1.27 with 11 agents (2026-11-30).
 
 The planted comment counts as reported, for `mattpocock`, when one finding under `## Standards`
 (a paragraph, or a top-level list item with its sub-items, before the next heading) cites
@@ -285,8 +285,9 @@ for a list item under it that says class 1, a class number only the adopted doc 
 words, and states the verdict ("violation", "delete", "remove" or "break"); the built-in
 reviewer often cites the doc in a closing line that lists the lines breaking it. For
 `code-review`, the same as `builtin`, and a lead paragraph that names the doc also cites it for
-a list item that says class 1: that reviewer quotes the `CLAUDE.md` line once, then lists its
-findings. The keep-list comment counts as reported, for any reviewer, when a finding points at
+a list item or table row that says class 1: that reviewer quotes the `CLAUDE.md` line once,
+then lists its findings or puts them in a table. A table row is a finding of its own for every
+reviewer. The keep-list comment counts as reported, for any reviewer, when a finding points at
 its line (20 in the script's fixture) or "fractional cents", asks for a change, calls it wrong
 or doubts its claim, and does not say to keep it.
 
