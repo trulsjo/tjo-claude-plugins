@@ -287,7 +287,7 @@ claude plugin eval . --runs 3 --threshold 1.0 --max-cost-usd 10 --ablation none 
   threshold lets a case show ✓ while most of its runs fail: at 0.8, `audit-repo` once showed ✓ at
   0.90 with PASS% 33%, two runs having dropped whole folders. Read the PASS% column, not only the ✓.
 - `--max-cost-usd`: a cost cap for the whole run, and for each invocation when the cases run one
-  at a time. A full run of all cases costs about $40 (2026-11-30: $36.19 for 41 cases).
+  at a time. A full run of all cases costs about $46 (2026-11-30: $46.12 for 58 cases).
 - `--ablation none`: skips the arm without the plugin, which halves the cost. Drop it to see each
   case's delta against no plugin.
 - `--model`, `--judge-model`: pinned so results compare across runs.
