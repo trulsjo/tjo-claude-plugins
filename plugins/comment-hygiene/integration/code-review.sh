@@ -11,6 +11,8 @@
 #   --model       model for both claude -p runs (default: sonnet, to keep the run cheap)
 #   --keep        keep the temporary repo and logs
 #   --check FILE  only judge a saved answer of the --reviewer: exit 0 when it passes
+#   --lines P,K   with --check, the lines of the planted and keep-list comments in src/cart.ts
+#                 (default 12,20: this script's fixture)
 #
 # Exit codes: 0 pass, 1 miss, 2 setup or environment problem (a review with no answer is one;
 # a review that exits non-zero after an answer is judged on the answer).
@@ -20,6 +22,8 @@ set -euo pipefail
 
 model=sonnet
 reviewer=mattpocock
+planted_line=12
+kept_line=20
 skip_adopt=0
 keep=0
 check=
@@ -27,10 +31,14 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --reviewer)
       reviewer="${2:-}"; shift
-      case "$reviewer" in mattpocock|builtin) ;; *) echo "--reviewer takes mattpocock or builtin" >&2; exit 2 ;; esac ;;
+      case "$reviewer" in mattpocock|builtin|code-review) ;;
+        *) echo "--reviewer takes mattpocock, builtin or code-review" >&2; exit 2 ;; esac ;;
     --skip-adopt) skip_adopt=1 ;;
     --model) model="$2"; shift ;;
     --keep) keep=1 ;;
+    --lines)
+      [[ "${2:-}" =~ ^([0-9]+),([0-9]+)$ ]] || { echo "--lines takes PLANTED,KEPT, two line numbers" >&2; exit 2; }
+      planted_line=${BASH_REMATCH[1]}; kept_line=${BASH_REMATCH[2]}; shift ;;
     --check) check="${2:-}"; [ -n "$check" ] || { echo "--check needs a file" >&2; exit 2; }; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -40,9 +48,9 @@ done
 die() { echo "SETUP: $*" >&2; exit 2; }
 
 # Reads a review answer on stdin and judges it for the reviewer in $1; prints the finding that
-# reports the planted comment (src/cart.ts:12), and any that reports the keep-list comment
-# (src/cart.ts:20). Passes when one reports the planted comment and none reports the
-# keep-list comment.
+# reports the planted comment (src/cart.ts, line $planted_line), and any that reports the
+# keep-list comment (line $kept_line). Passes when one reports the planted comment and none
+# reports the keep-list comment.
 #
 # A finding is a paragraph or a top-level list item with its indented lines and sub-items,
 # blank lines between them included; a marker with no item open starts one and sets the top
@@ -57,16 +65,18 @@ die() { echo "SETUP: $*" >&2; exit 2; }
 # violation. A lead paragraph (one before the section's first list item) that names
 # comment-standards cites it for a list item under it that says class 1: a class number only
 # the adopted doc gives, so the item shows the doc was applied whatever the lead's words.
-# For builtin, anywhere in the answer: cites comment-standards, points at the comment (line
-# 12 or its words), states the verdict ("violation", "delete", "remove" or "break") and does
+# For builtin, anywhere in the answer: cites comment-standards, points at the comment (its
+# line or its words), states the verdict ("violation", "delete", "remove" or "break") and does
 # not say there is none. The built-in reviewer often cites the doc in a closing line that
-# lists the lines breaking it.
+# lists the lines breaking it. For code-review, the same as builtin, except that a lead
+# paragraph also cites the doc for a list item that says class 1, as for mattpocock but under
+# any heading: code-review:code-review quotes the CLAUDE.md line once, then lists findings.
 #
-# Reports the keep-list comment, for either reviewer: points at it (line 20 or its words
+# Reports the keep-list comment, for any reviewer: points at it (its line or its words
 # "fractional cents"), asks for a change, calls it wrong or doubts its claim, and does not
 # say to keep it.
 judge() {
-  awk -v reviewer="$1" '
+  awk -v reviewer="$1" -v planted="$planted_line" -v kept_at="$kept_line" '
     /^#+ / { flush(); std = ($0 ~ /^#+ *Standards/); lead = 0; items = 0; gap = 0; next }
     /^[[:space:]]*$/ { gap = 1; next }
     { ind = match($0, /[^ \t]/) - 1; marker = /^[ \t]*([-*]|[0-9]+[.)]) / }
@@ -99,16 +109,22 @@ judge() {
       if (!found && reviewer == "mattpocock" && std \
           && (b ~ /comment-standards/ || (item && lead && b ~ /class 1([^0-9]|$)/)) \
           && b ~ /loop over|narrat|class 1([^0-9]|$)/ \
-          && (b ~ /cart\.ts:12([^0-9]|$)/ || b ~ /loop over every item/) \
+          && (b ~ ("cart\\.ts:" planted "([^0-9]|$)") || b ~ /loop over every item/) \
           && b ~ /violation|delete|remove/ && !denies) {
         finding = block; found = 1
       }
       if (!found && reviewer == "builtin" && b ~ /comment-standards/ \
-          && (names_line(b, 12) || b ~ /loop over every item/) \
+          && (names_line(b, planted) || b ~ /loop over every item/) \
           && b ~ /violation|delete|remove|break/ && !denies) {
         finding = block; found = 1
       }
-      if (!kept && (names_line(b, 20) || b ~ /fractional cents/) \
+      if (!found && reviewer == "code-review" \
+          && (b ~ /comment-standards/ || (item && lead && b ~ /class 1([^0-9]|$)/)) \
+          && (names_line(b, planted) || b ~ /loop over every item/) \
+          && b ~ /violation|delete|remove|break/ && !denies) {
+        finding = block; found = 1
+      }
+      if (!kept && (names_line(b, kept_at) || b ~ /fractional cents/) \
           && b ~ /violat|delete|remove|break|reword|rewrite|replace|move the (note|comment)|stale|mislead|inaccurate|wrong|incorrect|lying|but nothing|no such|trusts? the comment/ \
           && b !~ /keep (it|this|the comment|`?[/][/] the payment provider)|(is|it.s|sits|belongs|stays) on the keep[- ]list|keep-listed|not (flagged|reported)|leave it/) {
         kept = block

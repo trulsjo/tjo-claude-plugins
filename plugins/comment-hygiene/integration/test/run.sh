@@ -57,7 +57,22 @@ expect 1 "mattpocock: the planted comment reported without the standard" \
 expect 1 "mattpocock: a builtin answer has no Standards heading" \
   "$script" --reviewer mattpocock --check "$answers/builtin/cites-in-closing-line.md"
 
-for r in mattpocock builtin; do
+# The pull request's planted comment is on line 15 and its keep-list comment on line 25.
+cr=(--reviewer code-review --lines 15,25 --check)
+expect 0 "code-review: a real default-prompt answer (2026-11-22)" \
+  "$script" "${cr[@]}" "$answers/code-review/real-default-2026-11-22.md"
+expect 0 "code-review: a real agent-path answer (2026-11-22)" \
+  "$script" "${cr[@]}" "$answers/code-review/real-agents-2026-11-22.md"
+expect 0 "code-review: a real answer with a wrong line number but the comment's words (2026-11-22)" \
+  "$script" "${cr[@]}" "$answers/code-review/real-default-wrong-line-2026-11-22.md"
+expect 1 "code-review: a real answer that cites no doc misses (2026-11-22)" \
+  "$script" "${cr[@]}" "$answers/code-review/real-rules-written-out-2026-11-22.md"
+expect 1 "code-review: the keep-list comment reported" \
+  "$script" "${cr[@]}" "$answers/code-review/flags-keep-list.md"
+expect 1 "code-review: the keep-list line is the one --lines names" \
+  "$script" --reviewer code-review --lines 15,19 --check "$answers/code-review/real-default-2026-11-22.md"
+
+for r in mattpocock builtin code-review; do
   expect 2 "$r: an empty answer is a setup problem" "$script" --reviewer "$r" --check "$answers/empty.md"
   expect 2 "$r: a blank answer is a setup problem" "$script" --reviewer "$r" --check "$answers/blank.md"
 done
