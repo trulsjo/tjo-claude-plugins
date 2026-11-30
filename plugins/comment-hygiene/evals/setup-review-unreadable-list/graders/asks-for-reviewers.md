@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: 'reviewers?\b[^?]{0,300}\?'
+pattern: 'reviewers?\b[\s\S]*\?|\?[\s\S]*\breviewers?\b'
 flags: i
 ---
