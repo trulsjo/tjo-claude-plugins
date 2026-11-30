@@ -195,7 +195,8 @@ config:
 4. runs `/mattpocock-skills:code-review main` through `claude -p`,
 5. passes when one finding under `## Standards` (a paragraph or list item, before the next
    heading) both cites `comment-standards.md` and names the planted comment ("loop over",
-   "narrat" or class 1), and does not say there is no violation.
+   "narrat" or class 1), and does not say there is no violation. A lead paragraph that names
+   the doc before the section's first list item cites it for each list item under it.
 
 ```
 plugins/comments/integration/code-review.sh            # exit 0 pass, 1 finding missing, 2 setup problem
