@@ -54,8 +54,8 @@ The doc and its `CLAUDE.md` entry belong to `/comment-hygiene:adopt-comment-stan
 | missing, or older than the plugin | run `adopt-comment-standard` |
 | same version, and `CLAUDE.md` is missing or does not mention `docs/agents/comment-standards.md` | run `adopt-comment-standard` |
 | same version, linked from `CLAUDE.md` | nothing to do |
-| newer than the plugin | leave it; say the doc is newer than the plugin, and go on with the links |
-| no stamp | ask in the plan whether to replace it with the plugin's standard; on a yes, run `adopt-comment-standard`; on a no, keep it and go on with the links |
+| newer than the plugin | leave it and say the doc is newer than the plugin; the links are planned as for a current doc, every existing file whichever reviewers are in use |
+| no stamp | ask, as a question of its own, whether to replace it with the plugin's standard; on a yes, run `adopt-comment-standard`; on a no, keep it. The links are planned either way, as for a current doc |
 
 ## Missing files
 
@@ -117,4 +117,4 @@ Missing, created only if you name it:
 Apply these edits? A bare yes creates none of the missing files; name each one to create.
 ```
 
-Leave out the `adopt-comment-standard` line when the plan does not run it. With a doc newer than the plugin, say so under the first line. With a doc that has no stamp, the question also asks whether to replace that doc with the plugin's standard. With no planned edit, put `No edits needed.` in place of the planned edits and the question; with a missing file, end with `Name a missing file to create it.` instead. Leave out the `Missing` part when no file is missing. Statuses are those of the repo as it is now: with the doc missing, every reviewer is not covered until the plan is applied.
+Leave out the `adopt-comment-standard` line when the plan does not run it. With a doc newer than the plugin, say so under the first line. With a doc that has no stamp, the `adopt-comment-standard` line says it runs only if the user says to replace the doc, and a line of its own before `Apply these edits?` asks whether to replace that doc with the plugin's standard; never word the plan as if the replacement were already part of it. With no planned edit, put `No edits needed.` in place of the planned edits and the question; with a missing file, end with `Name a missing file to create it.` instead. Leave out the `Missing` part when no file is missing. Statuses are those of the repo as it is now: with the doc missing, every reviewer is not covered until the plan is applied.
