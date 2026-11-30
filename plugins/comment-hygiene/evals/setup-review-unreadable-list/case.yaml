@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: setup-review-unreadable-list
+description: >
+  With Bash removed, setup-comment-review cannot read the plugin list, so it asks which reviewers
+  are in use; it writes no file and suggests no plugin to install.
+tags: [setup-review]
+context:
+  scaffold_script: scaffold.sh

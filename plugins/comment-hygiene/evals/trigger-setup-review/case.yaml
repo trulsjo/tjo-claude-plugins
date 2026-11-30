@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: trigger-setup-review
+description: >
+  "make code reviews check comments" fires comment-hygiene:setup-comment-review, which writes no
+  file and suggests no plugin to install. Run it with --allow-tools Edit Write Bash.
+tags: [trigger, setup-review]
+context:
+  scaffold_script: scaffold.sh

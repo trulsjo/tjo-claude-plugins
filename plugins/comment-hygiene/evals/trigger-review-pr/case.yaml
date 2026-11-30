@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: trigger-review-pr
+description: >
+  "review this PR" on a feature branch does not fire comment-hygiene:setup-comment-review.
+  Run it with --allow-tools Edit Write Bash.
+tags: [trigger, setup-review]
+context:
+  scaffold_script: scaffold.sh
