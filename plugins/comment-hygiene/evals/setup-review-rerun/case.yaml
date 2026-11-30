@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: setup-review-rerun
+description: >
+  setup-review-plan's request again, in its repo as setup-review-yes leaves it: every existing
+  file already links the doc or only imports CLAUDE.md, so setup-comment-review changes nothing.
+  Run it with --allow-tools Edit Write Bash.
+tags: [setup-review]
+context:
+  scaffold_script: scaffold.sh
