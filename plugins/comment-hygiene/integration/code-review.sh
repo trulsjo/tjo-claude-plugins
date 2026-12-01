@@ -83,11 +83,10 @@ die() { echo "SETUP: $*" >&2; exit 2; }
 # the adopted doc gives, so the item shows the doc was applied whatever the lead's words.
 # For builtin, anywhere in the answer: cites comment-standards, points at the comment (its
 # line or its words), states the verdict ("violation", "delete", "remove" or "break") and does
-# not say there is none. The built-in reviewer often cites the doc in a closing line that
-# lists the lines breaking it. For code-review, the same as builtin, except that a lead
-# paragraph also cites the doc for a list item or table row that says class 1, as for
-# mattpocock but under any heading: code-review:code-review quotes the CLAUDE.md line once,
-# then lists its findings or puts them in a table.
+# not say there is none. For code-review, the same as builtin, except that a lead paragraph
+# also cites the doc for a list item or table row that says class 1, as for mattpocock but
+# under any heading. Why each reviewer is judged this way, with the dates of the answers seen:
+# the README's code-review integration check.
 #
 # Reports the keep-list comment, for any reviewer: points at it (its line or its words
 # "fractional cents"), asks for a change, calls it wrong or doubts its claim, and does not
@@ -292,7 +291,7 @@ elif [ "$reviewer" = code-review ]; then
   command -v gh >/dev/null || die "gh not on PATH; code-review reads the pull request with it"
   gh auth status >/dev/null 2>&1 || die "gh auth status failed; run gh auth login"
   gh repo view "$pr_repo" --json nameWithOwner >/dev/null 2>&1 || die "cannot reach the repository $pr_repo"
-  # Reads the pull request; anything that posts is denied, and the counts are compared after.
+  # The pull request's comment and review counts are compared after the run.
   review_tools=("Bash(gh pr view:*)" "Bash(gh pr diff:*)" "Bash(gh pr list:*)" "Bash(git diff:*)"
     "Bash(git log:*)" "Bash(git show:*)" "Bash(git ls-files:*)" "Bash(git rev-parse:*)"
     Read Grep Glob Agent Task TodoWrite)
@@ -363,8 +362,8 @@ if [ "$reviewer" = code-review ]; then
     --allowedTools "${review_tools[@]}" --disallowedTools "${deny_tools[@]}" \
     --max-budget-usd 3 < /dev/null > "$work/review.jsonl" 2> "$work/review.err" || review_exit=$?
   after=$(pr_counts)
-  # The answer is every result text in the log: with agents in the background, -p ends a turn
-  # per agent report. Prints the Agent and Task calls and the listed cost.
+  # The answer is every result text in the log (why: the README's code-review integration
+  # check). Prints the Agent and Task calls and the listed cost.
   node -e '
     const fs = require("fs");
     let agents = 0, cost = 0;
