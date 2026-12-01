@@ -305,17 +305,17 @@ claude plugin eval . --runs 3 --threshold 1.0 --max-cost-usd 10 --ablation none 
   - the 39 `adopt-*` and `audit-*` cases at ae15bcc, 3 runs each: all PASS% 100;
   - the 5 `trigger-*` cases at 1d3fa7f, 3 runs each: all PASS% 100 (no skill description has
     changed since);
-  - 15 `setup-review-*` cases at 919aff7, 3 runs each: all PASS% 100, and
-    `setup-review-no-stamp-yes` at 919aff7, 10 runs: PASS% 100;
-  - `setup-review-rerun` at d4fe538, 3 runs: PASS% 100;
-  - `setup-review-missing-rerun` at d4fe538, 10 runs: 9 of 10 (PASS% 90). In the run that
+  - 15 `setup-review-*` cases at cb4084a, 3 runs each: all PASS% 100, and
+    `setup-review-no-stamp-yes` at cb4084a, 10 runs: PASS% 100;
+  - `setup-review-rerun` at a41b128, 3 runs: PASS% 100;
+  - `setup-review-missing-rerun` at a41b128, 10 runs: 9 of 10 (PASS% 90). In the run that
     failed, the skill listed `CONTRIBUTING.md` and `REVIEW.md`, which exist and link the doc, as
-    missing, and left them off the `Left alone` line. That skill miss is not fixed. At 919aff7
+    missing, and left them off the `Left alone` line. That skill miss is not fixed. At cb4084a
     the case passed 2 of 3: the third run failed `no-edits-planned`, which then refused any
-    `Planned edits` text; its answer was not kept, and d4fe538 narrowed that grader to an edit
+    `Planned edits` text; its answer was not kept, and a41b128 narrowed that grader to an edit
     line or `Apply these edits?`.
 
-  The [detection check](#detection-check) passed at 37f9c90 with a reviewer plugin disabled.
+  The [detection check](#detection-check) passed at cf195d0 with a reviewer plugin disabled.
 - `--ablation none`: skips the arm without the plugin, which halves the cost. Drop it to see each
   case's delta against no plugin.
 - `--model`, `--judge-model`: pinned so results compare across runs.
@@ -434,7 +434,7 @@ The skill runs `claude plugin list` itself, in the temp folder that holds the sc
 as where you start the script, for instance by pointing `TMPDIR` at a folder it maps to that
 config; otherwise the script and the skill read two configs and the check fails.
 
-Result on 2026-12-01 (comment-hygiene 0.3.0 at 37f9c90, Claude Code 2.1.333, Git Bash, Sonnet):
+Result on 2026-12-01 (comment-hygiene 0.3.0 at cf195d0, Claude Code 2.1.333, Git Bash, Sonnet):
 `PASS`, with `code-review@claude-plugins-official` disabled in the config the script read:
 `code-review:code-review` reported skipped, `mattpocock-skills:code-review`, Codex and the built-in
 in use, the other four skipped, nothing written.
