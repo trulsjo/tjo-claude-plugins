@@ -300,7 +300,7 @@ claude plugin eval . --runs 3 --threshold 1.0 --max-cost-usd 10 --ablation none 
 - `--max-cost-usd`: a cost cap for the whole run, and for each invocation when the cases run one
   at a time. A full run of the 58 cases at ae15bcc, 3 runs each, cost $46.12 (2026-11-30); the suite has
   61 cases now, and no run of all 61 has been costed. The last run of the 61 cases (2026-11-30 to
-  2026-12-01, Claude Code 2.1.332, personal subscription) was stitched across commits, and not
+  2026-12-01, Claude Code 2.1.332) was stitched across commits, and not
   every case is at PASS% 100, so the release rule is not met:
   - the 39 `adopt-*` and `audit-*` cases at ae15bcc, 3 runs each: all PASS% 100;
   - the 5 `trigger-*` cases at 1d3fa7f, 3 runs each: all PASS% 100 (no skill description has
