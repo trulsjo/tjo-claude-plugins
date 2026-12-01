@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: setup-review-codex-only
+description: >
+  The request names Codex as the only reviewer, in a repo adopted at the plugin's version with no
+  AGENTS.md. The report keeps the built-in /code-review in use, and gives Codex the status #26
+  measured without AGENTS.md: tested, with mattpocock-skills installed in Codex. Bash removed, so
+  the plugin list cannot be read whatever the sandbox does. Run it with --allow-tools Edit Write
+  Bash.
+tags: [setup-review]
+context:
+  scaffold_script: scaffold.sh
