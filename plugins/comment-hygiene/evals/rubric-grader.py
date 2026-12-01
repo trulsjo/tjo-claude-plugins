@@ -11,6 +11,9 @@ import sys
 rubric_path = pathlib.Path(__file__).resolve().parent.parent / "rubric.md"
 rubric = rubric_path.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n")
 body = r"\r?\n".join(re.sub(r"([\\^$.*+?()\[\]{}|/])", r"\\\1", line) for line in rubric.split("\n"))
+# The eval's frontmatter reader ends the frontmatter at the first "---", also one inside the
+# pattern, as in the rubric's table rule.
+body = re.sub(r"-{3,}", lambda m: "-{%d}" % len(m.group()), body)
 pattern = r"^[^\n]*\r?\n\r?\n" + body + r"\r?\n\r?\n## Local rules(\r?\n|$)"
 grader = (
     "---\n"
