@@ -187,8 +187,9 @@ built-in `/code-review` does not read `REVIEW.md`.
 The doc and its CLAUDE.md entry stay `adopt-comment-standard`'s: when the doc is missing, older
 than the plugin, or not linked from CLAUDE.md, the plan's first line is a run of
 `adopt-comment-standard`, which after the yes runs before any other edit. A doc newer than the
-plugin is left as it is, with a note. For a doc with no stamp, the plan asks whether to replace it;
-the links are planned either way.
+plugin is left as it is, with a note. For a doc with no stamp, the plan asks whether to replace it, and only an explicit yes to that question (`yes, replace it`) replaces it: a bare yes applies the other edits and keeps the doc;
+the links are planned either way. When the doc is missing and your reply declines the run of
+`adopt-comment-standard`, nothing is written, since the links would point at no doc.
 
 ## Evals
 
@@ -257,6 +258,7 @@ is public).
 | `setup-review-unlinked` | the doc on this version, CLAUDE.md not linked: the plan starts with a run of `adopt-comment-standard` that links it and leaves the doc as it is |
 | `setup-review-newer-doc` | a doc stamped 99.0.0: the answer says the doc is newer than the plugin, plans no run of `adopt-comment-standard`, and still plans AGENTS.md's link line |
 | `setup-review-no-stamp` | a doc with no stamp: the answer asks whether to replace it and still plans AGENTS.md's link line; nothing written |
+| `setup-review-no-stamp-yes` | a bare "yes" to that plan: `adopt-comment-standard` does not run, the doc is neither written nor edited and keeps its first line and local rule, AGENTS.md gains the link line under a new `## Code Review Rules`. Resumes `history.jsonl` like `setup-review-no-doc-yes` |
 
 **Reviewer detection in eval runs.** An eval run loads only this plugin and hides your config, so
 no case can show a review plugin or Codex as installed. Probed 2026-11-30 (Claude Code 2.1.332, one
