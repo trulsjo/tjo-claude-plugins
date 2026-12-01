@@ -417,7 +417,10 @@ and Grep. It then compares the report with what it finds itself:
 - the built-in `/code-review` must be in the table.
 
 It fails on any difference, and when the run wrote a file to the repo. A run with no answer is a
-setup problem. It needs `node` to read the plugin list.
+setup problem. It needs `node` to read the plugin list. With `CLAUDE_CONFIG_DIR` set, every
+`claude -p` session the script starts gets it again through `--settings`, so the skill's own
+`claude plugin list` reads the same config as the script: on 2026-12-01 (Claude Code 2.1.333, Git
+Bash) a session's Bash tool read the default config without it.
 
 ```
 plugins/comment-hygiene/integration/code-review.sh --detect    # exit 0 pass, 1 difference, 2 setup problem
