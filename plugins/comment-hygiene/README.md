@@ -419,6 +419,16 @@ and Grep. It then compares the report with what it finds itself:
 It fails on any difference, and when the run wrote a file to the repo. A run with no answer is a
 setup problem. It needs `node` to read the plugin list.
 
+The skill runs `claude plugin list` itself, in the temp folder that holds the scratch repo (under
+`TMPDIR`). A shell wrapper that picks the Claude config per folder must pick the same config there
+as where you start the script, for instance by pointing `TMPDIR` at a folder it maps to that
+config; otherwise the script and the skill read two configs and the check fails.
+
+Result on 2026-12-01 (comment-hygiene 0.3.0 at 37f9c90, Claude Code 2.1.333, Git Bash, Sonnet):
+`PASS`, with `code-review@claude-plugins-official` disabled in the config the script read:
+`code-review:code-review` reported skipped, `mattpocock-skills:code-review`, Codex and the built-in
+in use, the other four skipped, nothing written.
+
 ```
 plugins/comment-hygiene/integration/code-review.sh --detect    # exit 0 pass, 1 difference, 2 setup problem
 ```
