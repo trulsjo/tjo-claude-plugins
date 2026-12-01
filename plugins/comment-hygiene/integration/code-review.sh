@@ -421,7 +421,7 @@ if [ "$reviewer" = code-review ]; then
     || die "the review gave no answer (exit $review_exit); see $work/review.err (use --keep)"
   [ "$review_exit" = 0 ] || echo "note: the review exited $review_exit after an answer; judging the answer"
   if [ "$agents" = 0 ]; then
-    echo "the review read the diff itself, without launching agents (listed cost \$$cost)"
+    echo "the review launched no agents (listed cost \$$cost)"
   else
     echo "the review launched $agents agents (listed cost \$$cost)"
   fi

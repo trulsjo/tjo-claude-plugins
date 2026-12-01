@@ -231,7 +231,7 @@ expect 1 "code-review: an answer naming only the line after it misses" \
 expect 0 "code-review: the suitable pull request is found after an unsuitable one" \
   pr env STAND_IN_PRS="$(printf '2 main\n1 main')" "$script" --reviewer code-review --repo owner/scratch
 expect 0 "code-review: a run without agents says so" \
-  prints "without launching agents" pr "$script" --reviewer code-review --repo owner/scratch
+  prints "launched no agents" pr "$script" --reviewer code-review --repo owner/scratch
 expect 0 "code-review: a run that launches agents says how many" \
   prints "launched 3 agents" pr env STAND_IN_AGENTS=3 "$script" --reviewer code-review --repo owner/scratch
 expect 1 "code-review: an answer that reports the keep-list comment misses" \

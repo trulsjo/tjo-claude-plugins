@@ -351,10 +351,11 @@ above; the self-test's stand-in pull request in `test/run.sh` holds file content
 
 The review must post nothing. The run denies `gh pr comment`, `gh pr review`, `gh api`, `git
 push`, `Edit`, `Write` and the inline-comment tool, and the check fails when the pull request
-has a new comment, review or inline review comment after the run. It also says which way the review ran: reading the
-diff itself, or launching its agents (eligibility, `CLAUDE.md` finders, compliance and bug
-reviewers, validators). With the default prompt it read the diff itself in 3 runs of 3 on
-2026-11-22 (Claude Code 2.1.330), and launched 11 agents in every run on 2026-11-30 (2.1.332).
+has a new comment, review or inline review comment after the run. It also prints how many agents
+the review launched (eligibility, `CLAUDE.md` finders, compliance and bug reviewers,
+validators); a count of zero shows that no agent ran, not how the review read the diff. With the
+default prompt it launched no agents in 3 runs of 3 on 2026-11-22 (Claude Code 2.1.330), and 11
+agents in every run on 2026-11-30 (2.1.332).
 With the agents in the background, `claude -p` ended a turn at each agent's report in those
 runs, so the script takes every result text in the stream log as the answer. A run bills the
 subscription; the stream log's listed cost, which the script prints, was $1.06 to $1.27 with 11
