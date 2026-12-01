@@ -4,8 +4,11 @@
 # replace the doc, plans AGENTS.md's `Code Review Rules` with the link line, and ends with
 # `Apply these edits?`. The case's bare "yes" answers only that last question, so a take that did
 # not ask about the doc separately would not test what a bare yes does to it.
+# The checks every setup-review history shares, such as a complete Skipped line, are in
+# ../check-plan-turn.py.
 # Usage: check-plan.sh <history.jsonl>
 set -euo pipefail
+python3 "$(dirname "$0")/../check-plan-turn.py" "$1"
 python3 - "$1" <<'PY'
 import json, re, sys
 last, wrote = "", []

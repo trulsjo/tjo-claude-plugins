@@ -4,8 +4,11 @@
 # AGENTS.md's `Code Review Rules`, holds the link line, and asks a question. The case's "yes"
 # applies whatever that plan says, so a take that wrote, or left adopt-comment-standard out of the
 # plan, would fail a right run.
+# The checks every setup-review history shares, such as a complete Skipped line, are in
+# ../check-plan-turn.py.
 # Usage: check-plan.sh <history.jsonl>
 set -euo pipefail
+python3 "$(dirname "$0")/../check-plan-turn.py" "$1"
 python3 - "$1" <<'PY'
 import json, sys
 last, wrote = "", []

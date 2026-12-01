@@ -199,7 +199,9 @@ run's workspace by the case's `scaffold.sh`. The diff cases' scaffolds run
 `evals/fixtures/diff-repo/build.sh`, which builds a git repo with a `main` and a `feature` branch. A case that resumes a conversation
 keeps its first turn in `history.jsonl`, recorded by its `record-history.sh` through the shared
 [`evals/record-history.sh`](evals/record-history.sh), which keeps only the conversation (the repo
-is public).
+is public). The `setup-review-*` recorders refuse a take whose report's `Skipped` line leaves out
+a reviewer the request did not name ([`evals/check-plan-turn.py`](evals/check-plan-turn.py)), as
+well as one that did not end at the case's plan.
 
 | Case | Checks |
 |---|---|
