@@ -218,6 +218,12 @@ expect 0 "code-review: a passing answer on the pull request's lines passes" \
   pr "$script" --reviewer code-review --repo owner/scratch
 expect 0 "code-review: the run reviews pull request 1 and adopts nothing" \
   diff <(printf '%s\n' "/code-review:code-review 1") "$log"
+# These answers name the line only, not the comment's words, so they pass only on the line the
+# pull request puts the planted comment on.
+expect 0 "code-review: an answer naming only the planted comment's line in the pull request passes" \
+  pr env STAND_IN_CODE_REVIEW="$answers/code-review/line-only.md" "$script" --reviewer code-review --repo owner/scratch
+expect 1 "code-review: an answer naming only the line after it misses" \
+  pr env STAND_IN_CODE_REVIEW="$answers/code-review/line-only-adjacent.md" "$script" --reviewer code-review --repo owner/scratch
 expect 0 "code-review: the suitable pull request is found after an unsuitable one" \
   pr env STAND_IN_PRS="$(printf '2 main\n1 main')" "$script" --reviewer code-review --repo owner/scratch
 expect 0 "code-review: a run without agents says so" \
