@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: 'reviewers?\b[\s\S]*\?|\?[\s\S]*\breviewers?\b'
+pattern: '^(?=[\s\S]*\breviewers?\b)[\s\S]*\b(which|what)\b[^\n?]*\?'
 flags: i
 ---
