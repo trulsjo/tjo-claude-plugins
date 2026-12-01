@@ -4,8 +4,8 @@
 # AGENTS.md's `Code Review Rules`, holds the link line, and asks a question. The case's "yes"
 # applies whatever that plan says, so a take that wrote, or left adopt-comment-standard out of the
 # plan, would fail a right run.
-# The checks every setup-review history shares, such as a complete Skipped line, are in
-# ../check-plan-turn.py.
+# The checks every setup-review history shares are in ../check-plan-turn.py: no Bash write, the
+# plan's last line asking `Apply these edits?`, and a complete Skipped line.
 # Usage: check-plan.sh <history.jsonl>
 set -euo pipefail
 python3 "$(dirname "$0")/../check-plan-turn.py" "$1"
@@ -35,8 +35,6 @@ for need in ("adopt-comment-standard", "AGENTS.md", "Code Review Rules",
 if "adopt-comment-standard" in last and "Code Review Rules" in last \
         and last.index("adopt-comment-standard") > last.index("Code Review Rules"):
     missing.append("adopt-comment-standard before the AGENTS.md edit")
-if "?" not in last:
-    missing.append("a question at the end of the plan")
 if missing:
     sys.exit("the take lacks " + "; ".join(missing) + "; record again")
 PY

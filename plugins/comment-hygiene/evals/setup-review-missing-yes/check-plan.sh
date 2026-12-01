@@ -4,8 +4,8 @@
 # REVIEW.md as missing, and asks a question. The cases' replies ("yes", "yes, and create
 # REVIEW.md") answer that plan, so a take that asked about reviewers instead, or already wrote,
 # would fail a right run.
-# The checks every setup-review history shares, such as a complete Skipped line, are in
-# ../check-plan-turn.py.
+# The checks every setup-review history shares are in ../check-plan-turn.py: no Bash write, the
+# plan's last line asking `Apply these edits?`, and a complete Skipped line.
 # Usage: check-plan.sh <history.jsonl>
 set -euo pipefail
 python3 "$(dirname "$0")/../check-plan-turn.py" "$1"
@@ -30,8 +30,6 @@ for need in ("CONTRIBUTING.md", "AGENTS.md", "CODING_STANDARDS.md", "REVIEW.md",
              "[docs/agents/comment-standards.md](docs/agents/comment-standards.md)"):
     if need not in last:
         missing.append(f"'{need}' in the plan")
-if "?" not in last:
-    missing.append("a question at the end of the plan")
 if missing:
     sys.exit("the take lacks " + "; ".join(missing) + "; record again")
 PY
