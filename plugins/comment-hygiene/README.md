@@ -299,13 +299,23 @@ claude plugin eval . --runs 3 --threshold 1.0 --max-cost-usd 10 --ablation none 
   0.90 with PASS% 33%, two runs having dropped whole folders. Read the PASS% column, not only the ✓.
 - `--max-cost-usd`: a cost cap for the whole run, and for each invocation when the cases run one
   at a time. A full run of the 58 cases at ae15bcc, 3 runs each, cost $46.12 (2026-11-30); the suite has
-  61 cases now, and no run of all 61 has been costed. The 0.3.0 release suite (2026-11-30 to
-  2026-12-01, Claude Code 2.1.332) was stitched across three commits, all 60 cases at PASS% 100:
-  the 39 `adopt-*` and `audit-*` cases at ae15bcc over 3 runs; the 14 other `setup-review-*` and
-  the 5 `trigger-*` cases at 1d3fa7f over 3 runs; and `setup-review-codex-only` and
-  `setup-review-codex-agents` at 5cd5cc4 over 10 runs. The 19 cases at 1d3fa7f did not run on the
-  final report template: two later changes to `setup-comment-review`'s report (the Codex row and
-  the Skipped line) came after them.
+  61 cases now, and no run of all 61 has been costed. The last run of the 61 cases (2026-11-30 to
+  2026-12-01, Claude Code 2.1.332, personal subscription) was stitched across commits, and not
+  every case is at PASS% 100, so the release rule is not met:
+  - the 39 `adopt-*` and `audit-*` cases at ae15bcc, 3 runs each: all PASS% 100;
+  - the 5 `trigger-*` cases at 1d3fa7f, 3 runs each: all PASS% 100 (no skill description has
+    changed since);
+  - 15 `setup-review-*` cases at 919aff7, 3 runs each: all PASS% 100, and
+    `setup-review-no-stamp-yes` at 919aff7, 10 runs: PASS% 100;
+  - `setup-review-rerun` at d4fe538, 3 runs: PASS% 100;
+  - `setup-review-missing-rerun` at d4fe538, 10 runs: 9 of 10 (PASS% 90). In the run that
+    failed, the skill listed `CONTRIBUTING.md` and `REVIEW.md`, which exist and link the doc, as
+    missing, and left them off the `Left alone` line. That skill miss is not fixed. At 919aff7
+    the case passed 2 of 3: the third run failed `no-edits-planned`, which then refused any
+    `Planned edits` text; its answer was not kept, and d4fe538 narrowed that grader to an edit
+    line or `Apply these edits?`.
+
+  The [detection check](#detection-check) passed at 37f9c90 with a reviewer plugin disabled.
 - `--ablation none`: skips the arm without the plugin, which halves the cost. Drop it to see each
   case's delta against no plugin.
 - `--model`, `--judge-model`: pinned so results compare across runs.
