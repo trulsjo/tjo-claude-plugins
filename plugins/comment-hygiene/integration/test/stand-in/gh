@@ -3,8 +3,9 @@
 # open pull requests are the lines of $STAND_IN_PRS ("<number> <base branch>"), and whose clone
 # is the local repo $STAND_IN_REMOTE. A pull request's counts are read from the file
 # $STAND_IN_COUNTS ("<comments> <reviews> <inline review comments>"; zeros when it does not
-# exist), which the stand-in claude writes to when it posts: `gh pr view` prints the first two,
-# `gh api .../pulls/<n>/comments` the third.
+# exist), which the stand-in claude writes to when it posts: `gh pr view` prints the first two.
+# `gh api .../pulls/<n>/comments --jq length` prints one count per page: a first page full of
+# 30 older inline comments, then the third count on a second page, which only --paginate reads.
 set -euo pipefail
 
 repo_arg() { while [ $# -gt 0 ]; do [ "$1" = --repo ] && { echo "$2"; return; }; shift; done; }
@@ -27,7 +28,9 @@ case "$1 ${2:-}" in
     echo "$counts" | cut -d' ' -f1,2; exit 0 ;;
   "api repos/${STAND_IN_REPO:-}/pulls/"*/comments)
     counts=$(cat "${STAND_IN_COUNTS:-/nonexistent}" 2>/dev/null || echo "0 0 0")
-    echo "$counts" | cut -d' ' -f3; exit 0 ;;
+    echo 30
+    case " $* " in *" --paginate "*) echo "$counts" | cut -d' ' -f3 ;; esac
+    exit 0 ;;
 esac
 echo "stand-in gh: unexpected arguments: $*" >&2
 exit 64
