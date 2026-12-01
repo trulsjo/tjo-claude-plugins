@@ -13,11 +13,11 @@ It never suggests installing a plugin or any other tool. A reviewer that is not 
 
 1. **Read the plugin list.** Run `claude plugin list --json` with the Bash tool. The list is **unreadable** when Bash is not available or the call is refused, the command is not found, it exits non-zero, or its output is not a JSON array. Do not look for the list any other way: not in config files, not in settings, not with Glob. Done when you hold the parsed array, or know the list is unreadable.
 
-2. **When the list is unreadable, ask and stop**, unless the user has already named the reviewers they use, in the request or in an answer: then take the reviewers they named as installed, all others as not installed, and go on with step 4. Otherwise ask the user which of the reviewers in [Reviewers](#reviewers) they use, naming each one, and say that the built-in `/code-review` is always included. End the turn with that question; report nothing else yet. Done when the question is asked, the user's named reviewers are taken, or the list was readable.
+2. **When the list is unreadable, ask and stop**, unless the user has already named the reviewers they use, in the request or in an answer: then take the reviewers they named as installed, and the built-in `/code-review` too, which always counts even when they name only others; all others are not installed. Go on with step 4. Otherwise ask the user which of the reviewers in [Reviewers](#reviewers) they use, naming each one, and say that the built-in `/code-review` is always included. End the turn with that question; report nothing else yet. Done when the question is asked, the user's named reviewers are taken, or the list was readable.
 
-3. **Find the reviewers in use.** A plugin counts only when its entry has `"enabled": true`; a disabled plugin counts as not installed. Match each reviewer by the part of `id` before `@`, as [Reviewers](#reviewers) gives it. Codex counts when `command -v codex codex.exe` prints a path, under either name: in WSL the Windows Codex is found only as `codex.exe`. The built-in `/code-review` always counts. Done when each reviewer in the table is either in use or not installed.
+3. **Find the reviewers in use.** A plugin counts only when its entry has `"enabled": true`; a disabled plugin counts as not installed. Match each reviewer by the part of `id` before `@`, as [Reviewers](#reviewers) gives it. Codex counts when `command -v codex codex.exe` prints a path, under either name: in WSL the Windows Codex was found only as `codex.exe` (checked 2026-11-30, Codex 0.171.0). The built-in `/code-review` always counts. Done when each reviewer in the table is either in use or not installed.
 
-4. **Check what each reviewer reads.** Read `docs/agents/comment-standards.md`, `CLAUDE.md`, `AGENTS.md` and `CODING_STANDARDS.md` where they exist, with Read or Glob. A file **reaches** the standard when the doc exists and the file mentions `docs/agents/comment-standards.md`. For each reviewer in use, apply its hook from the table: when the hook reaches the standard, the reviewer gets the table's status; otherwise it is **not covered**. Done when every reviewer in use has a status.
+4. **Check what each reviewer reads.** Read `docs/agents/comment-standards.md`, `CLAUDE.md`, `AGENTS.md` and `CODING_STANDARDS.md` where they exist, with Read or Glob. A file **reaches** the standard when the doc exists and the file mentions `docs/agents/comment-standards.md`. For each reviewer in use, apply its hook from the table: when the hook reaches the standard, the reviewer gets the table's status; otherwise it is **not covered**. Codex has two rows: take the status of the row whose hook holds, word for word. Done when every reviewer in use has a status.
 
 5. **Plan the links.** First plan the doc as [Comment standard](#comment-standard) says; when it plans a run of `adopt-comment-standard`, that run is the plan's first line. A planned run is not made in this turn: do not call `adopt-comment-standard` before the yes, also when only the `CLAUDE.md` link is missing, since it writes `CLAUDE.md`. Then read each of the [files reviewers read](#files-reviewers-read) that exists. Every existing one is planned the same way, whichever reviewers are in use. A file that is missing is not planned as an edit: it is listed under [missing files](#missing-files), with who reads it and what creating it changes, and created only when the user names it. Per existing file, the first row that fits:
 
@@ -64,7 +64,7 @@ List each missing file with these two facts, in the [format](#report):
 | File | Read by | What creating it changes |
 |---|---|---|
 | `AGENTS.md` | Codex; Compound Engineering when there is no `CODING_STANDARDS.md` | Codex gets the standard from it. Not needed in the Codex test of 2026-11-22: Codex reported the planted comments with no `AGENTS.md`. Recommended only where it already exists. |
-| `CODING_STANDARDS.md` | Compound Engineering | Once it exists, Compound Engineering's review stops using `CLAUDE.md` and `AGENTS.md` as criteria for the files it governs. |
+| `CODING_STANDARDS.md` | Compound Engineering | Once it exists, Compound Engineering's review stops using `CLAUDE.md` and `AGENTS.md` as criteria for the files it governs (its source, read 2026-11-22; not run). |
 | `CONTRIBUTING.md` | none of the [reviewers](#reviewers) is known to read it (untested) | Contributors who read it see the standard; no reviewer's coverage changes. |
 | `REVIEW.md` | none of the [reviewers](#reviewers) is known to read it; the built-in `/code-review` does not | Contributors who read it see the standard; no reviewer's coverage changes. |
 
@@ -78,20 +78,21 @@ The same line `adopt-comment-standard` writes to `CLAUDE.md`: no rules written o
 
 ## Reviewers
 
-Statuses come from the measurements of 2026-11-22 (Claude Code 2.1.330; Codex 0.171.0) and the source reads behind them, recorded in the spec, https://github.com/trulsjo/tjo-claude-plugins/issues/26. **tested** means a run with the standard linked reported the planted comment; **documented** means the reviewer's source says it reads that file, and it was not run.
+Statuses come from the measurements of 2026-11-22 (Claude Code 2.1.330; Codex 0.171.0) and the source reads behind them, recorded in the spec, https://github.com/trulsjo/tjo-claude-plugins/issues/26. **tested** means a run in the state the hook names reported the planted comment; **documented** means the reviewer's source says it reads that file, and it was not run.
 
 | Reviewer | Plugin id before `@` | Hook: reached when | Status when reached |
 |---|---|---|---|
 | `mattpocock-skills:code-review` | `mattpocock-skills` | its standards search: the doc exists | tested |
 | `code-review:code-review` | `code-review` | `CLAUDE.md` reaches it | tested |
 | Built-in `/code-review` (local) | always in use | `CLAUDE.md` reaches it; it does not read `REVIEW.md` | tested |
-| Codex | `codex` on `PATH` | `AGENTS.md` reaches it | tested |
+| Codex | `codex` on `PATH` | `AGENTS.md` reaches it | tested with the entry and with `mattpocock-skills` installed in Codex |
+| Codex | `codex` on `PATH` | there is no `AGENTS.md`, and the doc exists | tested without `AGENTS.md`, with `mattpocock-skills` installed in Codex |
 | `pr-review-toolkit` | `pr-review-toolkit` | `CLAUDE.md` reaches it | documented |
 | `feature-dev` | `feature-dev` | `CLAUDE.md` reaches it | documented |
 | ECC (PR mode) | `ecc`, or `everything-claude-code` (its former id) | `CLAUDE.md` reaches it | documented |
 | Compound Engineering | `compound-engineering` | `CODING_STANDARDS.md` reaches it when that file exists; with none, `CLAUDE.md` or `AGENTS.md` does | documented |
 
-`/code-review ultra` has no documented hook, so no file can be said to reach it.
+An `AGENTS.md` that does not mention the doc was not tested with Codex, so with one Codex is not covered. `/code-review ultra` has no documented hook, so no file can be said to reach it.
 
 ## Report
 
@@ -100,7 +101,7 @@ Comment standard: docs/agents/comment-standards.md (<present | missing>)
 
 | Reviewer | Reads | Status |
 |---|---|---|
-| <reviewer in use> | <the hook file, or "standards search"> | <tested | documented | not covered> |
+| <reviewer in use> | <the hook file, or "standards search"> | <the table's status, word for word, or not covered> |
 
 Skipped (not installed): <reviewers not in use, comma-separated, or "none">
 /code-review ultra: no documented hook.

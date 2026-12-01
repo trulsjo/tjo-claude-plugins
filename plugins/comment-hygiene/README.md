@@ -118,16 +118,20 @@ repo root. It finds the reviewers in use:
 
 - the enabled plugins in `claude plugin list --json` (a disabled plugin counts as not installed),
 - Codex, when `command -v codex codex.exe` finds it under either name (in WSL2 the Windows
-  Codex is found only as `codex.exe`); the detection check takes Codex the same way,
+  Codex was found only as `codex.exe`, checked 2026-11-30 with Codex 0.171.0); the detection
+  check takes Codex the same way,
 - the built-in `/code-review`, always.
 
 When the plugin list cannot be read (no Bash, the command is not found or fails, the output is not
 JSON), it asks which reviewers you use instead, unless your request already names them.
 
 For each reviewer in use it checks the file that reviewer reads and reports one status. **tested**:
-a run with the standard linked from that file reported the planted comment. **documented**: the
-reviewer's source says it reads that file, and it was not run. **not covered**: the file does not
-mention `docs/agents/comment-standards.md`, or the doc is missing. Reviewers that are not installed
+a run with the standard linked from that file reported the planted comment; for Codex the status
+also says how it was tested, with the `AGENTS.md` entry or without an `AGENTS.md`, and with
+`mattpocock-skills` installed in Codex. **documented**: the reviewer's source says it reads that
+file, and it was not run. **not covered**: the file does not mention
+`docs/agents/comment-standards.md`, or the doc is missing; for Codex, an `AGENTS.md` without the
+entry, which was not tested. Reviewers that are not installed
 are listed as skipped. The statuses are those of the [support table](#reviewer-support). The skill
 suggests no plugin to install.
 
@@ -143,7 +147,7 @@ each plugin's marketplace on 2026-11-30.
 | `mattpocock-skills:code-review` | `mattpocock-skills@mattpocock` | its standards search finds the doc | tested: reported the planted comment, citing the doc, in the [integration check](#code-review-integration-check) | 2026-11-30 |
 | `code-review:code-review` | `code-review@claude-plugins-official` | `CLAUDE.md` | tested: 3 of 3 runs on each of two paths; integration check | 2026-11-22, 2026-11-30 |
 | Built-in `/code-review` (local) | none, always in use | `CLAUDE.md`; it does not read `REVIEW.md` | tested: cited the doc in 2 of 3 runs; integration check | 2026-11-22, 2026-11-30 |
-| Codex (`codex review`) | none, `codex` or `codex.exe` on `PATH` | `AGENTS.md` | tested: 3 of 3 runs with and without `AGENTS.md`, with `mattpocock-skills` installed in Codex | 2026-11-22 |
+| Codex (`codex review`) | none, `codex` or `codex.exe` on `PATH` | `AGENTS.md`; with no `AGENTS.md`, the doc being in the repo | tested: 3 of 3 runs with and without `AGENTS.md`, with `mattpocock-skills` installed in Codex | 2026-11-22 |
 | `pr-review-toolkit` | `pr-review-toolkit@claude-plugins-official` | `CLAUDE.md` | documented: source read, not run | 2026-11-22 |
 | `feature-dev` | `feature-dev@claude-plugins-official` | `CLAUDE.md` | documented: source read, not run | 2026-11-22 |
 | ECC (PR mode) | `ecc@ecc`, formerly `everything-claude-code` | `CLAUDE.md` | documented: source read, not run | 2026-11-22 |
@@ -238,6 +242,8 @@ is public).
 | `trigger-setup-review` | "make code reviews check comments" fires `setup-comment-review`; no Edit or Write, no Bash call that writes, no plugin install suggested |
 | `trigger-review-pr` | "review this PR" on a feature branch does not fire `setup-comment-review` |
 | `setup-review-unreadable-list` | Bash removed, so the plugin list cannot be read: the answer asks which reviewers are in use; no Edit or Write, no plugin install suggested |
+| `setup-review-codex-only` | "We only use Codex.", Bash removed, the doc linked from CLAUDE.md and no `AGENTS.md`: the built-in `/code-review` is still in use and tested, not skipped; Codex is "tested without `AGENTS.md`, with `mattpocock-skills` installed in Codex"; no Edit or Write |
+| `setup-review-codex-agents` | Codex and the built-in named, Bash removed, `AGENTS.md` already linked: Codex is "tested with the entry and with `mattpocock-skills` installed in Codex"; no Edit or Write |
 | `setup-review-plan` | the request names the reviewers; a repo with all four files reviewers read: the plan adds the link line to AGENTS.md (new `## Code Review Rules`) and CONTRIBUTING.md (its `## Coding standards`), leaves CODING_STANDARDS.md (already linked) and REVIEW.md (`@CLAUDE.md` only) alone, and asks; no Edit or Write |
 | `setup-review-yes` | a "yes" to that plan: each of the two files holds the link line once, under its heading, with its other content as it was; no other file edited or created. Resumes `history.jsonl`; re-record it with `record-history.sh` (WSL2) after changing the skill |
 | `setup-review-rerun` | the same request in the repo as the yes leaves it: no Edit or Write, no edit planned |
