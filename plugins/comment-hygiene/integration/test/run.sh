@@ -173,6 +173,12 @@ expect 1 "detect: a row whose first cell is \"not the built-in /code-review\" do
   detect env STAND_IN_SETUP="$detection/not-builtin.md" "$script" --detect
 expect 1 "detect: a Skipped item that only mentions Codex does not skip it" \
   detect env STAND_IN_SETUP="$detection/codex-not-named-skipped.md" "$script" --detect
+expect 0 "detect: a Skipped line that ends in a period skips its last reviewer" \
+  detect env STAND_IN_SETUP="$detection/skipped-ends-in-period.md" "$script" --detect
+expect 0 "detect: a Skipped line that joins its last two names with \"and\" skips both" \
+  detect env STAND_IN_SETUP="$detection/skipped-joined-by-and.md" "$script" --detect
+expect 1 "detect: a backslash inside a Skipped item does not make it Codex" \
+  detect env STAND_IN_SETUP="$detection/skipped-backslash-inside-label.md" "$script" --detect
 
 # --reviewer code-review against the stand-in gh: the scratch repository is a local repo whose
 # main links the standard, with pull request 1 adding the planted comment on line 15 and the

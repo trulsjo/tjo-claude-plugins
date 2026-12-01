@@ -239,19 +239,20 @@ patterns=("^mattpocock-skills:code-review$" "^code-review:code-review$" "^built-
 
 # Prints how the report on stdin lists the reviewer whose pattern is $1: "in use" when the first
 # cell of a table row names it, "skipped" when an item of the Skipped line does, "both", or "not
-# reported". A cell or item names it when its whole label matches, in lower case without
-# Markdown marks (backticks, emphasis, a hard-break backslash) and without a closing
-# parenthetical such as "(local)" or "(PR mode)".
+# reported". The Skipped line's items are split at commas and at " and ". A cell or item names
+# it when its whole label matches, in lower case without backticks and emphasis marks, and
+# without what may close it: a hard-break backslash, a full stop, a parenthetical such as
+# "(local)" or "(PR mode)".
 reported_as() {
   awk -v re="$1" '
     function label(s) {
-      s = tolower(s); gsub(/[`*_\\]/, "", s); gsub(/[ \t]+/, " ", s)
-      sub(/^ /, "", s); sub(/ $/, "", s); sub(/ *[(][^)]*[)]$/, "", s)
+      s = tolower(s); gsub(/[`*_]/, "", s); gsub(/[ \t]+/, " ", s)
+      sub(/^ /, "", s); sub(/[ \\]+$/, "", s); sub(/[.]$/, "", s); sub(/ *[(][^)]*[)]$/, "", s)
       return s
     }
     /^[ \t]*\|/ { split($0, cell, "|"); if (label(cell[2]) ~ re) row = 1; next }
     tolower($0) ~ /^[ \t*_]*skipped/ {
-      line = $0; sub(/^[^:]*:/, "", line)
+      line = $0; sub(/^[^:]*:/, "", line); gsub(/ and /, ",", line)
       n = split(line, item, ",")
       for (i = 1; i <= n; i++) if (label(item[i]) ~ re) skipped = 1
     }
