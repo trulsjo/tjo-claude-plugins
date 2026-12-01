@@ -79,6 +79,7 @@ for r in mattpocock builtin code-review; do
   expect 2 "$r: a blank answer is a setup problem" "$script" --reviewer "$r" --check "$answers/blank.md"
 done
 expect 2 "an unknown reviewer is a setup problem" "$script" --reviewer codex --check "$answers/empty.md"
+expect 2 "--model with no value is a setup problem" "$script" --model
 
 # Runs against the stand-in claude: these build the fixture repo and run its test, but bill nothing.
 log=$(mktemp)
@@ -114,6 +115,14 @@ expect 0 "detect: the reviewers reported are the enabled plugins and the built-i
   detect env STAND_IN_SETUP="$detection/two-plugins.md" "$script" --detect
 expect 0 "detect: the run is one setup-comment-review run, with no adopt" \
   diff <(printf '%s\n' /comment-hygiene:setup-comment-review) "$log"
+expect 0 "detect: --model and --keep apply" \
+  detect env STAND_IN_SETUP="$detection/two-plugins.md" "$script" --detect --model opus --keep
+expect 2 "detect: --reviewer does not apply" \
+  detect env STAND_IN_SETUP="$detection/two-plugins.md" "$script" --detect --reviewer builtin
+expect 2 "detect: --lines does not apply" \
+  detect env STAND_IN_SETUP="$detection/two-plugins.md" "$script" --detect --lines 12,20
+expect 2 "--model followed by another option is a setup problem" \
+  standin env STAND_IN_MATTPOCOCK="$answers/mattpocock/planted-kept.md" "$script" --model --keep
 expect 1 "detect: Codex reported in use with no codex on PATH" \
   detect env STAND_IN_SETUP="$detection/codex-in-use.md" "$script" --detect
 expect 1 "detect: the built-in /code-review not reported" \

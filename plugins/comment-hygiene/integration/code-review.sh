@@ -41,20 +41,25 @@ keep=0
 check=
 pr_repo=
 detect=0
+reviewer_given=0
+lines_given=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --reviewer)
-      reviewer="${2:-}"; shift
+      reviewer="${2:-}"; reviewer_given=1; shift
       case "$reviewer" in mattpocock|builtin|code-review) ;;
         *) echo "--reviewer takes mattpocock, builtin or code-review" >&2; exit 2 ;; esac ;;
     --repo) pr_repo="${2:-}"; [ -n "$pr_repo" ] || { echo "--repo needs OWNER/NAME" >&2; exit 2; }; shift ;;
     --skip-adopt) skip_adopt=1 ;;
     --detect) detect=1 ;;
-    --model) model="$2"; shift ;;
+    --model)
+      model="${2:-}"
+      [ -n "$model" ] && [ "${model#--}" = "$model" ] || { echo "--model needs a model name" >&2; exit 2; }
+      shift ;;
     --keep) keep=1 ;;
     --lines)
       [[ "${2:-}" =~ ^([0-9]+),([0-9]+)$ ]] || { echo "--lines takes PLANTED,KEPT, two line numbers" >&2; exit 2; }
-      planted_line=${BASH_REMATCH[1]}; kept_line=${BASH_REMATCH[2]}; shift ;;
+      planted_line=${BASH_REMATCH[1]}; kept_line=${BASH_REMATCH[2]}; lines_given=1; shift ;;
     --check) check="${2:-}"; [ -n "$check" ] || { echo "--check needs a file" >&2; exit 2; }; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -151,7 +156,7 @@ judge() {
 }
 
 if [ "$detect" = 1 ]; then
-  [ -z "$check$pr_repo" ] && [ "$skip_adopt" = 0 ] \
+  [ -z "$check$pr_repo" ] && [ "$skip_adopt$reviewer_given$lines_given" = 000 ] \
     || { echo "--detect takes only --model and --keep" >&2; exit 2; }
 fi
 if [ -n "$check" ]; then
