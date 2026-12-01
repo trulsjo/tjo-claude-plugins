@@ -17,14 +17,14 @@ It never suggests installing a plugin or any other tool. A reviewer that is not 
 
 3. **Find the reviewers in use.** A plugin counts only when its entry has `"enabled": true`; a disabled plugin counts as not installed. Match each reviewer by the part of `id` before `@`, as [Reviewers](#reviewers) gives it. Codex counts when `command -v codex codex.exe` prints a path, under either name: in WSL the Windows Codex was found only as `codex.exe` (checked 2026-11-30, Codex 0.171.0). The built-in `/code-review` always counts. Done when each reviewer in the table is either in use or not installed.
 
-4. **Check what each reviewer reads.** Read `docs/agents/comment-standards.md`, `CLAUDE.md`, `AGENTS.md` and `CODING_STANDARDS.md` where they exist, with Read or Glob. A file **reaches** the standard when the doc exists and the file mentions `docs/agents/comment-standards.md`. For each reviewer in use, apply its hook from the table: when the hook reaches the standard, the reviewer gets the table's status; otherwise it is **not covered**. Codex has two rows: take the status of the row whose hook holds, word for word. Done when every reviewer in use has a status.
+4. **Check what each reviewer reads.** Read `docs/agents/comment-standards.md`, `CLAUDE.md`, `AGENTS.md` and `CODING_STANDARDS.md` where they exist, with Read or Glob. A file **reaches** the standard when the doc exists and the file mentions `docs/agents/comment-standards.md`; a file that only imports `CLAUDE.md` does not mention it, so it does not reach it. For each reviewer in use, apply its hook from the table: when the hook reaches the standard, the reviewer gets the table's status; otherwise it is **not covered**. Codex has two rows: take the status of the row whose hook holds, word for word. Done when every reviewer in use has a status.
 
 5. **Plan the links.** First plan the doc as [Comment standard](#comment-standard) says; when it plans a run of `adopt-comment-standard`, that run is the plan's first line. A planned run is not made in this turn: do not call `adopt-comment-standard` before the yes, also when only the `CLAUDE.md` link is missing, since it writes `CLAUDE.md`. Then read each of the [files reviewers read](#files-reviewers-read) that exists. Every existing one is planned the same way, whichever reviewers are in use. A file that is missing is not planned as an edit: it is listed under [missing files](#missing-files), with who reads it and what creating it changes, and created only when the user names it. Per existing file, the first row that fits:
 
    | File state | Plan |
    |---|---|
    | mentions `docs/agents/comment-standards.md` | done: leave it untouched, even when the reviewer that reads it is not in use |
-   | only imports `CLAUDE.md`: every non-blank line is `@CLAUDE.md` or `@./CLAUDE.md` | skip: it gets the standard through `CLAUDE.md` |
+   | only imports `CLAUDE.md`: every non-blank line is `@CLAUDE.md` or `@./CLAUDE.md` | skip: leave the import as it is. Whether any reviewer follows the `@` import to `CLAUDE.md`'s link is untested, so the import does not reach the standard in step 4: a reviewer whose hook is this file is not covered |
    | has the file's heading (its text, any level, any case) | add the [entry](#entry) as the last line of that heading's section |
    | has no such heading | append `## <heading>` and the entry after the file's last line |
 
@@ -66,7 +66,7 @@ List each missing file with these two facts, in the [format](#report):
 | `AGENTS.md` | Codex; Compound Engineering when there is no `CODING_STANDARDS.md` | Codex gets the standard from it. Not needed in the Codex test of 2026-11-22: Codex reported the planted comments with no `AGENTS.md`. Recommended only where it already exists. |
 | `CODING_STANDARDS.md` | Compound Engineering | Once it exists, Compound Engineering's review stops using `CLAUDE.md` and `AGENTS.md` as criteria for the files it governs (its source, read 2026-11-22; not run). |
 | `CONTRIBUTING.md` | none of the [reviewers](#reviewers) is known to read it (untested) | Contributors who read it see the standard; no reviewer's coverage changes. |
-| `REVIEW.md` | none of the [reviewers](#reviewers) is known to read it; the built-in `/code-review` does not | Contributors who read it see the standard; no reviewer's coverage changes. |
+| `REVIEW.md` | none of the [reviewers](#reviewers) is known to read it (untested, the built-in `/code-review` included) | Contributors who read it see the standard; no reviewer's coverage changes. |
 
 ## Entry
 
@@ -84,7 +84,7 @@ Statuses come from the measurements of 2026-11-22 (Claude Code 2.1.330; Codex 0.
 |---|---|---|---|
 | `mattpocock-skills:code-review` | `mattpocock-skills` | its standards search: the doc exists | tested |
 | `code-review:code-review` | `code-review` | `CLAUDE.md` reaches it | tested |
-| Built-in `/code-review` (local) | always in use | `CLAUDE.md` reaches it; it does not read `REVIEW.md` | tested |
+| Built-in `/code-review` (local) | always in use | `CLAUDE.md` reaches it | tested |
 | Codex | `codex` on `PATH` | `AGENTS.md` reaches it | tested with the entry and with `mattpocock-skills` installed in Codex |
 | Codex | `codex` on `PATH` | there is no `AGENTS.md`, and the doc exists | tested without `AGENTS.md`, with `mattpocock-skills` installed in Codex |
 | `pr-review-toolkit` | `pr-review-toolkit` | `CLAUDE.md` reaches it | documented |

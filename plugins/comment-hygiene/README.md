@@ -146,7 +146,7 @@ each plugin's marketplace on 2026-11-30.
 |---|---|---|---|---|
 | `mattpocock-skills:code-review` | `mattpocock-skills@mattpocock` | its standards search finds the doc | tested: reported the planted comment, citing the doc, in the [integration check](#code-review-integration-check) | 2026-11-30 |
 | `code-review:code-review` | `code-review@claude-plugins-official` | `CLAUDE.md` | tested: 3 of 3 runs on each of two paths; integration check | 2026-11-22, 2026-11-30 |
-| Built-in `/code-review` (local) | none, always in use | `CLAUDE.md`; it does not read `REVIEW.md` | tested: cited the doc in 2 of 3 runs; integration check | 2026-11-22, 2026-11-30 |
+| Built-in `/code-review` (local) | none, always in use | `CLAUDE.md` | tested: cited the doc in 2 of 3 runs; integration check | 2026-11-22, 2026-11-30 |
 | Codex (`codex review`) | none, `codex` or `codex.exe` on `PATH` | `AGENTS.md`; with no `AGENTS.md`, the doc being in the repo | tested: 3 of 3 runs with and without `AGENTS.md`, with `mattpocock-skills` installed in Codex | 2026-11-22 |
 | `pr-review-toolkit` | `pr-review-toolkit@claude-plugins-official` | `CLAUDE.md` | documented: source read, not run | 2026-11-22 |
 | `feature-dev` | `feature-dev@claude-plugins-official` | `CLAUDE.md` | documented: source read, not run | 2026-11-22 |
@@ -169,7 +169,8 @@ written out, no markers and no version:
 
 The line goes under the file's existing heading, or under a new one appended at the end. A file
 that already mentions `docs/agents/comment-standards.md` is left as it is, and so is a file that
-only imports CLAUDE.md (`@CLAUDE.md`). Every existing file is planned, whichever reviewers are in
+only imports CLAUDE.md (`@CLAUDE.md`). Whether a reviewer follows that import to CLAUDE.md's link
+is untested, so a reviewer whose file only imports CLAUDE.md is reported not covered. Every existing file is planned, whichever reviewers are in
 use, and no entry is removed, so a teammate's reviewer keeps its link. A re-run changes nothing.
 
 A missing file is listed with who reads it and what creating it changes, and created (holding the
@@ -181,8 +182,8 @@ covers the edits to existing files only. Two of the side effects:
 - `AGENTS.md`: Codex reported the planted comments without it in the test of 2026-11-22 (Codex
   0.171.0), so it is recommended only where it already exists.
 
-No reviewer in the table is known to read `CONTRIBUTING.md` or `REVIEW.md` (untested); the
-built-in `/code-review` does not read `REVIEW.md`.
+No reviewer in the table is known to read `CONTRIBUTING.md` or `REVIEW.md`, the built-in
+`/code-review` included (untested).
 
 The doc and its CLAUDE.md entry stay `adopt-comment-standard`'s: when the doc is missing, older
 than the plugin, or not linked from CLAUDE.md, the plan's first line is a run of
