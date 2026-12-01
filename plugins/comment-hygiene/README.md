@@ -311,7 +311,7 @@ claude plugin eval . --runs 3 --threshold 1.0 --max-cost-usd 10 --ablation none 
   - the 39 `adopt-*` and `audit-*` cases at ae15bcc, 3 runs each: all PASS% 100;
   - the 5 `trigger-*` cases at 1d3fa7f, 3 runs each: all PASS% 100 (no skill description has
     changed since);
-  - 15 `setup-review-*` cases at cb4084a, 3 runs each: all PASS% 100, and
+  - the 14 other `setup-review-*` cases at cb4084a, 3 runs each: all PASS% 100, and
     `setup-review-no-stamp-yes` at cb4084a, 10 runs: PASS% 100;
   - `setup-review-rerun` at a41b128, 3 runs: PASS% 100;
   - `setup-review-missing-rerun` at a41b128, 10 runs: 9 of 10 (PASS% 90). In the run that
