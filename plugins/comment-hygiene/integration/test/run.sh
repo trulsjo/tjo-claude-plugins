@@ -45,6 +45,14 @@ expect 1 "builtin: a finding for the planted line of another file misses" \
   "$script" --reviewer builtin --check "$answers/builtin/other-path.md"
 expect 1 "builtin: a finding that says not to remove the comment misses" \
   "$script" --reviewer builtin --check "$answers/builtin/negated-verdict.md"
+expect 1 "builtin: a finding located in other/src/cart.ts misses" \
+  "$script" --reviewer builtin --check "$answers/builtin/other-src-path.md"
+expect 1 "builtin: a finding that says the comment must not be removed misses" \
+  "$script" --reviewer builtin --check "$answers/builtin/must-not-be-removed.md"
+expect 0 "builtin: \"do not delete the loop itself\" beside the verdict passes" \
+  "$script" --reviewer builtin --check "$answers/builtin/keeps-loop.md"
+expect 0 "builtin: a finding on src/cart.ts:12 that names lib/cart.ts for contrast passes" \
+  "$script" --reviewer builtin --check "$answers/builtin/contrast-lib.md"
 
 expect 0 "mattpocock: planted comment under Standards, keep-list comment kept" \
   "$script" --reviewer mattpocock --check "$answers/mattpocock/planted-kept.md"
@@ -79,6 +87,8 @@ expect 1 "code-review: the keep-list comment reported" \
   "$script" "${cr[@]}" "$answers/code-review/flags-keep-list.md"
 expect 1 "code-review: a table row for the planted line of another file misses" \
   "$script" "${cr[@]}" "$answers/code-review/other-path.md"
+expect 0 "code-review: a finding on src/cart.ts:15 that also names test/cart.ts passes" \
+  "$script" "${cr[@]}" "$answers/code-review/second-cart-path.md"
 expect 1 "code-review: the keep-list line is the one --lines names" \
   "$script" --reviewer code-review --lines 15,19 --check "$answers/code-review/real-default-2026-11-22.md"
 

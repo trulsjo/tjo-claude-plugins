@@ -77,15 +77,16 @@ die() { echo "SETUP: $*" >&2; exit 2; }
 # blank lines between them included; a marker with no item open starts one and sets the top
 # level's indent, so a later list after a paragraph splits per item at its own indent. A
 # table row is a finding of its own, as a list item is. A heading ends a finding. A finding names a line by "cart.ts:N", or by "line N" or "lines"
-# with a list or range of numbers ("lines 11, 12 and 14", "lines 11-14"). A finding that names
-# a cart.ts in another folder than src/ is about another file, so it does not report the
-# planted comment.
+# with a list or range of numbers ("lines 11, 12 and 14", "lines 11-14"). A finding is about
+# another file, so it does not report the planted comment, when none of its locations
+# ("<path>cart.ts:N") is src/cart.ts or a bare cart.ts; with no location, when it names a
+# cart.ts path and none of them is src/cart.ts or a bare cart.ts.
 #
 # Reports the planted comment, for mattpocock: under the Standards heading, cites
 # comment-standards, names the kind ("loop over", "narrat" or class 1, not class 10), points
 # at the comment (cart.ts:N or its words "loop over every item"), states the verdict
 # ("violation", "delete" or "remove") and does not deny it (no violation, not a violation,
-# do not remove or delete). A lead paragraph (one before the section's first list item) that names
+# do not remove or delete it or the comment, must not be removed). A lead paragraph (one before the section's first list item) that names
 # comment-standards cites it for a list item under it that says class 1: a class number only
 # the adopted doc gives, so the item shows the doc was applied whatever the lead's words.
 # For builtin, anywhere in the answer: cites comment-standards, points at the comment (its
@@ -126,19 +127,27 @@ judge() {
       }
       return 0
     }
-    function other_file(text,    rest, p) {
+    function fixture_path(p) { return p == "cart.ts" || p == "src/cart.ts" || p == "./src/cart.ts" }
+    function other_file(text,    rest, p, refs, ours) {
+      rest = text; refs = 0; ours = 0
+      while (match(rest, /[a-z0-9_.\/-]*cart\.ts:[0-9]/)) {
+        p = substr(rest, RSTART, RLENGTH - 2); rest = substr(rest, RSTART + RLENGTH)
+        refs++; if (fixture_path(p)) ours = 1
+      }
+      if (refs) return !ours
       rest = text
       while (match(rest, /[a-z0-9_.\/-]*cart\.ts/)) {
         p = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
-        if (p != "cart.ts" && p !~ /(^|\/)src\/cart\.ts$/) return 1
+        refs++; if (fixture_path(p)) ours = 1
       }
-      return 0
+      return refs && !ours
     }
     function flush(    b, denies) {
       b = tolower(block)
       if (!item && !items && b ~ /comment-standards/) lead = 1
       denies = b ~ /no (violation|finding|issue)s?|not a violation|nothing to report/ \
-        || b ~ /(do not|don.t|no need to|should not|shouldn.t|need not) (be )?(remove|delete)/ \
+        || b ~ /(do not|don.t|no need to|should not|shouldn.t|need not|must not|mustn.t|never) (remove|delete) (it|this|that|the (comment|note))([^a-z]|$)/ \
+        || b ~ /(should not|shouldn.t|must not|mustn.t|need not|does not need to|doesn.t need to) be (removed|deleted)/ \
         || other_file(b)
       if (!found && reviewer == "mattpocock" && std \
           && (b ~ /comment-standards/ || (item && lead && b ~ /class 1([^0-9]|$)/)) \
