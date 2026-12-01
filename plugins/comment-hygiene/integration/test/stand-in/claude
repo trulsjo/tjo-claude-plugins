@@ -9,8 +9,7 @@
 # $STAND_IN_PLUGINS (a file) the plugin list is that file's JSON instead, and a
 # setup-comment-review run prints $STAND_IN_SETUP (a file), and writes AGENTS.md when
 # $STAND_IN_SETUP_WRITES is set. Every -p prompt is appended to
-# $STAND_IN_LOG, and with $STAND_IN_ARGS_LOG set every -p run's arguments, one per line, then a
-# blank line.
+# $STAND_IN_LOG.
 set -euo pipefail
 
 case "$1 ${2:-}" in
@@ -28,7 +27,6 @@ esac
 [ "$1" = -p ] || { echo "stand-in claude: unexpected arguments: $*" >&2; exit 64; }
 prompt=$2
 echo "$prompt" >> "${STAND_IN_LOG:-/dev/null}"
-[ -z "${STAND_IN_ARGS_LOG:-}" ] || printf '%s\n' "$@" "" >> "$STAND_IN_ARGS_LOG"
 case "$prompt" in
   /comment-hygiene:adopt-comment-standard)
     mkdir -p docs/agents

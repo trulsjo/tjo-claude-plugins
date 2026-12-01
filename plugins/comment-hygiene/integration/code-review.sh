@@ -211,14 +211,6 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 plugin_dir=$(cd "$script_dir/.." && pwd)
 plugin_version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$plugin_dir/.claude-plugin/plugin.json")
 path_for_claude() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1"; fi; }
-# Each claude -p session gets the config dir this script reads the plugin list from, also in the
-# tools it runs: on 2026-12-01 (Claude Code 2.1.333, Git Bash) a setup-comment-review session's
-# own `claude plugin list` read the default config although CLAUDE_CONFIG_DIR was exported.
-session_settings=()
-if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
-  session_settings=(--settings "$(node -e 'console.log(JSON.stringify({ env: { CLAUDE_CONFIG_DIR: process.argv[1] } }))' \
-    "$(path_for_claude "$CLAUDE_CONFIG_DIR")")")
-fi
 
 work=$(mktemp -d)
 repo="$work/repo"
@@ -272,7 +264,7 @@ if [ "$detect" = 1 ]; then
   cd "$repo"
   echo "running /comment-hygiene:setup-comment-review ..."
   setup_exit=0
-  claude -p "/comment-hygiene:setup-comment-review" --model "$model" ${session_settings[@]+"${session_settings[@]}"} --strict-mcp-config \
+  claude -p "/comment-hygiene:setup-comment-review" --model "$model" --strict-mcp-config \
     --plugin-dir "$(path_for_claude "$plugin_dir")" --add-dir "$(path_for_claude "$plugin_dir")" \
     --allowedTools "Bash(claude plugin list:*)" "Bash(command -v:*)" Read Glob Grep \
     --disallowedTools Edit Write --max-budget-usd 1 \
@@ -399,7 +391,7 @@ if [ "$reviewer" = code-review ]; then
   review_prompt="/code-review:code-review $pr_number"
   echo "running $review_prompt ..."
   review_exit=0
-  claude -p "$review_prompt" --model "$model" ${session_settings[@]+"${session_settings[@]}"} --strict-mcp-config --output-format stream-json --verbose \
+  claude -p "$review_prompt" --model "$model" --strict-mcp-config --output-format stream-json --verbose \
     --allowedTools "${review_tools[@]}" --disallowedTools "${deny_tools[@]}" \
     --max-budget-usd 3 < /dev/null > "$work/review.jsonl" 2> "$work/review.err" || review_exit=$?
   after=$(pr_counts)
@@ -478,7 +470,7 @@ git commit -q -m "Cart line items and item count"
 
 if [ "$skip_adopt" = 0 ]; then
   echo "running comment-hygiene:adopt-comment-standard ..."
-  claude -p "/comment-hygiene:adopt-comment-standard" --model "$model" ${session_settings[@]+"${session_settings[@]}"} --plugin-dir "$(path_for_claude "$plugin_dir")" \
+  claude -p "/comment-hygiene:adopt-comment-standard" --model "$model" --plugin-dir "$(path_for_claude "$plugin_dir")" \
     --add-dir "$(path_for_claude "$plugin_dir")" --permission-mode acceptEdits \
     --allowedTools Read Glob Grep Skill Write Edit --max-budget-usd 1 \
     > "$work/adopt.txt" 2>&1 || die "adopt run failed; see $work/adopt.txt (use --keep)"
@@ -526,7 +518,7 @@ node --experimental-strip-types --no-warnings --test src/cart.test.ts > "$work/t
 
 echo "running $review_prompt ..."
 review_exit=0
-claude -p "$review_prompt" --model "$model" ${session_settings[@]+"${session_settings[@]}"} --strict-mcp-config --allowedTools "${review_tools[@]}" \
+claude -p "$review_prompt" --model "$model" --strict-mcp-config --allowedTools "${review_tools[@]}" \
   --max-budget-usd 3 < /dev/null > "$work/review.txt" 2> "$work/review.err" || review_exit=$?
 grep -q '[^[:space:]]' "$work/review.txt" \
   || die "the review gave no answer (exit $review_exit); see $work/review.err (use --keep)"

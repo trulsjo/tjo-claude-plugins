@@ -163,18 +163,6 @@ expect 1 "detect: a row whose first cell is \"not the built-in /code-review\" do
   detect env STAND_IN_SETUP="$detection/not-builtin.md" "$script" --detect
 expect 1 "detect: a Skipped item that only mentions Codex does not skip it" \
   detect env STAND_IN_SETUP="$detection/codex-not-named-skipped.md" "$script" --detect
-# The skill runs `claude plugin list` itself, through its Bash tool, so the session must get the
-# config dir the script read the list from.
-args_log=$(mktemp)
-detect env CLAUDE_CONFIG_DIR=/tmp/stand-in-config STAND_IN_ARGS_LOG="$args_log" \
-  STAND_IN_SETUP="$detection/two-plugins.md" "$script" --detect > /dev/null 2>&1
-expect 0 "detect: the session's settings set the CLAUDE_CONFIG_DIR the script read" \
-  grep -q '"env":{"CLAUDE_CONFIG_DIR":"[^"]*stand-in-config"}' "$args_log"
-: > "$args_log"
-detect env -u CLAUDE_CONFIG_DIR STAND_IN_ARGS_LOG="$args_log" \
-  STAND_IN_SETUP="$detection/two-plugins.md" "$script" --detect > /dev/null 2>&1
-expect 1 "detect: with no CLAUDE_CONFIG_DIR the session gets no settings" grep -qx -- --settings "$args_log"
-rm -f "$args_log"
 
 # --reviewer code-review against the stand-in gh: the scratch repository is a local repo whose
 # main links the standard, with pull request 1 adding the planted comment on line 15 and the
