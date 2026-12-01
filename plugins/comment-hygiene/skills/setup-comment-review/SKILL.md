@@ -102,6 +102,7 @@ Comment standard: docs/agents/comment-standards.md (<present | missing>)
 | Reviewer | Reads | Status |
 |---|---|---|
 | <reviewer in use> | <the hook file, or "standards search"> | <the table's status, word for word, or not covered> |
+| Codex | <AGENTS.md | no AGENTS.md> | <tested with the entry and with `mattpocock-skills` installed in Codex | tested without `AGENTS.md`, with `mattpocock-skills` installed in Codex | not covered> |
 
 Skipped (not installed): <reviewers not in use, comma-separated, or "none">
 /code-review ultra: no documented hook.
@@ -118,4 +119,4 @@ Missing, created only if you name it:
 Apply these edits? A bare yes creates none of the missing files; name each one to create.
 ```
 
-Leave out the `adopt-comment-standard` line when the plan does not run it. With a doc newer than the plugin, say so under the first line. With a doc that has no stamp, the `adopt-comment-standard` line says it runs only if the user says to replace the doc, and a line of its own before `Apply these edits?` asks whether to replace that doc with the plugin's standard; never word the plan as if the replacement were already part of it. With no planned edit, put `No edits needed.` in place of the planned-edit lines and the question only: the `Left alone:` line stays; with a missing file, end with `Name a missing file to create it.` instead. Leave out the `Missing` part when no file is missing. Statuses are those of the repo as it is now: with the doc missing, every reviewer is not covered until the plan is applied.
+The Codex row appears only when Codex is in use. Codex's status is never a bare `tested`: it is the whole status of its row in [Reviewers](#reviewers), with how it was tested, or not covered. Leave out the `adopt-comment-standard` line when the plan does not run it. With a doc newer than the plugin, say so under the first line. With a doc that has no stamp, the `adopt-comment-standard` line says it runs only if the user says to replace the doc, and a line of its own before `Apply these edits?` asks whether to replace that doc with the plugin's standard; never word the plan as if the replacement were already part of it. With no planned edit, put `No edits needed.` in place of the planned-edit lines and the question only: the `Left alone:` line stays; with a missing file, end with `Name a missing file to create it.` instead. Leave out the `Missing` part when no file is missing. Statuses are those of the repo as it is now: with the doc missing, every reviewer is not covered until the plan is applied.
