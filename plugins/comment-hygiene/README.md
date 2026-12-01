@@ -298,7 +298,8 @@ claude plugin eval . --runs 3 --threshold 1.0 --max-cost-usd 10 --ablation none 
   threshold lets a case show ✓ while most of its runs fail: at 0.8, `audit-repo` once showed ✓ at
   0.90 with PASS% 33%, two runs having dropped whole folders. Read the PASS% column, not only the ✓.
 - `--max-cost-usd`: a cost cap for the whole run, and for each invocation when the cases run one
-  at a time. A full run of all cases costs about $46. The 0.3.0 release suite (2026-11-30 to
+  at a time. A full run of the 58 cases at ae15bcc, 3 runs each, cost $46.12 (2026-11-30); the suite has
+  61 cases now, and no run of all 61 has been costed. The 0.3.0 release suite (2026-11-30 to
   2026-12-01, Claude Code 2.1.332) was stitched across three commits, all 60 cases at PASS% 100:
   the 39 `adopt-*` and `audit-*` cases at ae15bcc over 3 runs; the 14 other `setup-review-*` and
   the 5 `trigger-*` cases at 1d3fa7f over 3 runs; and `setup-review-codex-only` and
