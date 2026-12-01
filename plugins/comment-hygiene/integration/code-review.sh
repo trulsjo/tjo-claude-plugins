@@ -224,16 +224,28 @@ names=("mattpocock-skills:code-review" "code-review:code-review" "built-in /code
   pr-review-toolkit feature-dev ECC "Compound Engineering")
 plugin_names=(mattpocock-skills code-review "" "" pr-review-toolkit feature-dev
   "ecc everything-claude-code" compound-engineering)
-patterns=("mattpocock" "code-review:code-review" "built-in|builtin" "codex" "pr-review-toolkit"
-  "feature-dev" "(^|[^a-z])ecc([^a-z]|$)|everything-claude-code" "compound[ -]engineering")
+patterns=("^mattpocock-skills:code-review$" "^code-review:code-review$" "^built-?in /code-review$"
+  "^codex( cli)?$" "^pr-review-toolkit$" "^feature-dev$" "^(ecc|everything-claude-code)$"
+  "^compound[ -]engineering$")
 
 # Prints how the report on stdin lists the reviewer whose pattern is $1: "in use" when the first
-# cell of a table row names it, "skipped" when the Skipped line does, "both", or "not reported".
+# cell of a table row names it, "skipped" when an item of the Skipped line does, "both", or "not
+# reported". A cell or item names it when its whole label matches, in lower case without
+# Markdown marks (backticks, emphasis, a hard-break backslash) and without a closing
+# parenthetical such as "(local)" or "(PR mode)".
 reported_as() {
   awk -v re="$1" '
-    { line = tolower($0) }
-    line ~ /^[ \t]*\|/ { split(line, cell, "|"); if (cell[2] ~ re) row = 1; next }
-    line ~ /^[ \t*_]*skipped/ && line ~ re { skipped = 1 }
+    function label(s) {
+      s = tolower(s); gsub(/[`*_\\]/, "", s); gsub(/[ \t]+/, " ", s)
+      sub(/^ /, "", s); sub(/ $/, "", s); sub(/ *[(][^)]*[)]$/, "", s)
+      return s
+    }
+    /^[ \t]*\|/ { split($0, cell, "|"); if (label(cell[2]) ~ re) row = 1; next }
+    tolower($0) ~ /^[ \t*_]*skipped/ {
+      line = $0; sub(/^[^:]*:/, "", line)
+      n = split(line, item, ",")
+      for (i = 1; i <= n; i++) if (label(item[i]) ~ re) skipped = 1
+    }
     END { print row && skipped ? "both" : row ? "in use" : skipped ? "skipped" : "not reported" }'
 }
 

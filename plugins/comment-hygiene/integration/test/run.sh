@@ -159,6 +159,10 @@ expect 1 "detect: a disabled plugin reported in use" \
   detect env STAND_IN_PLUGINS="$detection/plugins-ecc.json" STAND_IN_SETUP="$detection/ecc-compound-in-use.md" "$script" --detect
 expect 0 "detect: ECC's former id everything-claude-code puts it in use" \
   detect env STAND_IN_PLUGINS="$detection/plugins-ecc-old-id.json" STAND_IN_SETUP="$detection/ecc.md" "$script" --detect
+expect 1 "detect: a row whose first cell is \"not the built-in /code-review\" does not report the built-in" \
+  detect env STAND_IN_SETUP="$detection/not-builtin.md" "$script" --detect
+expect 1 "detect: a Skipped item that only mentions Codex does not skip it" \
+  detect env STAND_IN_SETUP="$detection/codex-not-named-skipped.md" "$script" --detect
 
 # --reviewer code-review against the stand-in gh: the scratch repository is a local repo whose
 # main links the standard, with pull request 1 adding the planted comment on line 15 and the
