@@ -4,7 +4,8 @@
 # that print $STAND_IN_MATTPOCOCK or $STAND_IN_BUILTIN (a file; unset prints nothing) and exit
 # $STAND_IN_EXIT (default 0). A code-review:code-review run prints a stream-json log instead:
 # $STAND_IN_AGENTS Agent calls (default 0), then $STAND_IN_CODE_REVIEW as the result; with
-# $STAND_IN_POST set it posts, writing "1 0" to the stand-in gh's $STAND_IN_COUNTS. With
+# $STAND_IN_POST set it posts a comment, writing "1 0 0" to the stand-in gh's $STAND_IN_COUNTS,
+# and with $STAND_IN_POST_INLINE an inline review comment, writing "0 0 1". With
 # $STAND_IN_PLUGINS (a file) the plugin list is that file's JSON instead, and a
 # setup-comment-review run prints $STAND_IN_SETUP (a file), and writes AGENTS.md when
 # $STAND_IN_SETUP_WRITES is set. Every -p prompt is appended to
@@ -38,7 +39,8 @@ case "$prompt" in
   /mattpocock-skills:code-review*)
     [ -z "${STAND_IN_MATTPOCOCK:-}" ] || cat "$STAND_IN_MATTPOCOCK" ;;
   /code-review:code-review*)
-    [ -z "${STAND_IN_POST:-}" ] || echo "1 0" > "$STAND_IN_COUNTS"
+    [ -z "${STAND_IN_POST:-}" ] || echo "1 0 0" > "$STAND_IN_COUNTS"
+    [ -z "${STAND_IN_POST_INLINE:-}" ] || echo "0 0 1" > "$STAND_IN_COUNTS"
     for _ in $(seq 1 "${STAND_IN_AGENTS:-0}"); do
       echo '{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"tool_use","name":"Agent","input":{}}]}}'
     done

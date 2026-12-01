@@ -345,10 +345,13 @@ fractional cents.` over a `Math.round`. The script does not build or run adopt f
 clones the repository, takes the first open pull request that fits, judges the answer on the
 lines the two comments have there, and stops as a setup problem when `--repo` is missing, the
 repository cannot be reached or no open pull request fits. `--skip-adopt` does not apply.
+The runs of 2026-11-30 used a pull request built by hand in such a repository; its base and head
+were not kept, so those runs cannot be repeated exactly. A new run needs a pull request built as
+above; the self-test's stand-in pull request in `test/run.sh` holds file contents that fit.
 
 The review must post nothing. The run denies `gh pr comment`, `gh pr review`, `gh api`, `git
 push`, `Edit`, `Write` and the inline-comment tool, and the check fails when the pull request
-has a new comment or review after the run. It also says which way the review ran: reading the
+has a new comment, review or inline review comment after the run. It also says which way the review ran: reading the
 diff itself, or launching its agents (eligibility, `CLAUDE.md` finders, compliance and bug
 reviewers, validators). With the default prompt it read the diff itself in 3 runs of 3 on
 2026-11-22 (Claude Code 2.1.330), and launched 11 agents in every run on 2026-11-30 (2.1.332).

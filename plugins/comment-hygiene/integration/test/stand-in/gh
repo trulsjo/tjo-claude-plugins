@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Stands in for gh in run.sh: a login that reaches the repository $STAND_IN_REPO only, whose
 # open pull requests are the lines of $STAND_IN_PRS ("<number> <base branch>"), and whose clone
-# is the local repo $STAND_IN_REMOTE. A pull request's comment and review counts are read from
-# the file $STAND_IN_COUNTS ("<comments> <reviews>"; "0 0" when it does not exist), which the
-# stand-in claude writes to when it posts.
+# is the local repo $STAND_IN_REMOTE. A pull request's counts are read from the file
+# $STAND_IN_COUNTS ("<comments> <reviews> <inline review comments>"; zeros when it does not
+# exist), which the stand-in claude writes to when it posts: `gh pr view` prints the first two,
+# `gh api .../pulls/<n>/comments` the third.
 set -euo pipefail
 
 repo_arg() { while [ $# -gt 0 ]; do [ "$1" = --repo ] && { echo "$2"; return; }; shift; done; }
@@ -22,7 +23,11 @@ case "$1 ${2:-}" in
     [ -z "${STAND_IN_PRS:-}" ] || printf '%s\n' "$STAND_IN_PRS"; exit 0 ;;
   "pr view")
     [ "$(repo_arg "$@")" = "${STAND_IN_REPO:-}" ] || exit 1
-    if [ -f "${STAND_IN_COUNTS:-}" ]; then cat "$STAND_IN_COUNTS"; else echo "0 0"; fi; exit 0 ;;
+    counts=$(cat "${STAND_IN_COUNTS:-/nonexistent}" 2>/dev/null || echo "0 0 0")
+    echo "$counts" | cut -d' ' -f1,2; exit 0 ;;
+  "api repos/${STAND_IN_REPO:-}/pulls/"*/comments)
+    counts=$(cat "${STAND_IN_COUNTS:-/nonexistent}" 2>/dev/null || echo "0 0 0")
+    echo "$counts" | cut -d' ' -f3; exit 0 ;;
 esac
 echo "stand-in gh: unexpected arguments: $*" >&2
 exit 64

@@ -373,11 +373,15 @@ checkout_pull_request() {
   die "$pr_repo has no open pull request that adds a narrating comment (\"loop over every item\") and the keep-list comment (\"The payment provider rejects fractional cents.\") to src/cart.ts over a base whose CLAUDE.md links docs/agents/comment-standards.md"
 }
 
-# Prints the pull request's comment and review counts.
+# Prints the pull request's comment, review and inline review comment counts.
 pr_counts() {
-  gh pr view "$pr_number" --repo "$pr_repo" --json comments,reviews \
-    --jq '"\(.comments | length) comments, \(.reviews | length) reviews"' 2>/dev/null \
+  local main inline
+  main=$(gh pr view "$pr_number" --repo "$pr_repo" --json comments,reviews \
+    --jq '"\(.comments | length) comments, \(.reviews | length) reviews"' 2>/dev/null) \
     || die "cannot read the comments of pull request $pr_number"
+  inline=$(gh api "repos/$pr_repo/pulls/$pr_number/comments" --paginate --jq length 2>/dev/null) \
+    || die "cannot read the inline review comments of pull request $pr_number"
+  echo "$main, $(echo "$inline" | awk '{ n += $1 } END { print n + 0 }') inline review comments"
 }
 
 if [ "$reviewer" = code-review ]; then

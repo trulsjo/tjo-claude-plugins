@@ -240,6 +240,9 @@ expect 2 "code-review: no answer is a setup problem" \
   pr env STAND_IN_CODE_REVIEW= "$script" --reviewer code-review --repo owner/scratch
 expect 1 "code-review: a new comment on the pull request fails a passing answer" \
   pr env STAND_IN_POST=1 "$script" --reviewer code-review --repo owner/scratch
+rm -f "$counts"
+expect 1 "code-review: a new inline review comment on the pull request fails a passing answer" \
+  pr env STAND_IN_POST_INLINE=1 "$script" --reviewer code-review --repo owner/scratch
 rm -rf "$remote" "$counts" "$log"
 
 exit $failed
