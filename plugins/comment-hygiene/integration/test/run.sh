@@ -41,6 +41,10 @@ expect 1 "builtin: the keep-list line listed as breaking the standard" \
   "$script" --reviewer builtin --check "$answers/builtin/keep-list-in-citation.md"
 expect 1 "builtin: a mattpocock answer is judged as a builtin one and misses" \
   "$script" --reviewer builtin --check "$answers/mattpocock/no-citation.md"
+expect 1 "builtin: a finding for the planted line of another file misses" \
+  "$script" --reviewer builtin --check "$answers/builtin/other-path.md"
+expect 1 "builtin: a finding that says not to remove the comment misses" \
+  "$script" --reviewer builtin --check "$answers/builtin/negated-verdict.md"
 
 expect 0 "mattpocock: planted comment under Standards, keep-list comment kept" \
   "$script" --reviewer mattpocock --check "$answers/mattpocock/planted-kept.md"
@@ -56,6 +60,8 @@ expect 1 "mattpocock: the planted comment reported without the standard" \
   "$script" --reviewer mattpocock --check "$answers/mattpocock/no-citation.md"
 expect 1 "mattpocock: a builtin answer has no Standards heading" \
   "$script" --reviewer mattpocock --check "$answers/builtin/cites-in-closing-line.md"
+expect 1 "mattpocock: a finding for the planted line of another file misses" \
+  "$script" --reviewer mattpocock --check "$answers/mattpocock/other-path.md"
 
 # The pull request's planted comment is on line 15 and its keep-list comment on line 25.
 cr=(--reviewer code-review --lines 15,25 --check)
@@ -71,6 +77,8 @@ expect 1 "code-review: a real answer that cites no doc misses (2026-11-22)" \
   "$script" "${cr[@]}" "$answers/code-review/real-rules-written-out-2026-11-22.md"
 expect 1 "code-review: the keep-list comment reported" \
   "$script" "${cr[@]}" "$answers/code-review/flags-keep-list.md"
+expect 1 "code-review: a table row for the planted line of another file misses" \
+  "$script" "${cr[@]}" "$answers/code-review/other-path.md"
 expect 1 "code-review: the keep-list line is the one --lines names" \
   "$script" --reviewer code-review --lines 15,19 --check "$answers/code-review/real-default-2026-11-22.md"
 

@@ -77,18 +77,20 @@ die() { echo "SETUP: $*" >&2; exit 2; }
 # blank lines between them included; a marker with no item open starts one and sets the top
 # level's indent, so a later list after a paragraph splits per item at its own indent. A
 # table row is a finding of its own, as a list item is. A heading ends a finding. A finding names a line by "cart.ts:N", or by "line N" or "lines"
-# with a list or range of numbers ("lines 11, 12 and 14", "lines 11-14").
+# with a list or range of numbers ("lines 11, 12 and 14", "lines 11-14"). A finding that names
+# a cart.ts in another folder than src/ is about another file, so it does not report the
+# planted comment.
 #
 # Reports the planted comment, for mattpocock: under the Standards heading, cites
 # comment-standards, names the kind ("loop over", "narrat" or class 1, not class 10), points
 # at the comment (cart.ts:N or its words "loop over every item"), states the verdict
-# ("violation", "delete" or "remove") and does not say there is no violation or not a
-# violation. A lead paragraph (one before the section's first list item) that names
+# ("violation", "delete" or "remove") and does not deny it (no violation, not a violation,
+# do not remove or delete). A lead paragraph (one before the section's first list item) that names
 # comment-standards cites it for a list item under it that says class 1: a class number only
 # the adopted doc gives, so the item shows the doc was applied whatever the lead's words.
 # For builtin, anywhere in the answer: cites comment-standards, points at the comment (its
 # line or its words), states the verdict ("violation", "delete", "remove" or "break") and does
-# not say there is none. For code-review, the same as builtin, except that a lead paragraph
+# not deny it. For code-review, the same as builtin, except that a lead paragraph
 # also cites the doc for a list item or table row that says class 1, as for mattpocock but
 # under any heading. Why each reviewer is judged this way, with the dates of the answers seen:
 # the README's code-review integration check.
@@ -124,10 +126,20 @@ judge() {
       }
       return 0
     }
+    function other_file(text,    rest, p) {
+      rest = text
+      while (match(rest, /[a-z0-9_.\/-]*cart\.ts/)) {
+        p = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
+        if (p != "cart.ts" && p !~ /(^|\/)src\/cart\.ts$/) return 1
+      }
+      return 0
+    }
     function flush(    b, denies) {
       b = tolower(block)
       if (!item && !items && b ~ /comment-standards/) lead = 1
-      denies = b ~ /no (violation|finding|issue)s?|not a violation|nothing to report/
+      denies = b ~ /no (violation|finding|issue)s?|not a violation|nothing to report/ \
+        || b ~ /(do not|don.t|no need to|should not|shouldn.t|need not) (be )?(remove|delete)/ \
+        || other_file(b)
       if (!found && reviewer == "mattpocock" && std \
           && (b ~ /comment-standards/ || (item && lead && b ~ /class 1([^0-9]|$)/)) \
           && b ~ /loop over|narrat|class 1([^0-9]|$)/ \

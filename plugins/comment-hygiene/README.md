@@ -370,7 +370,8 @@ reviewer cited the doc in a closing line that lists the lines breaking it in ans
 that names the doc also cites it for a list item or table row that says class 1: that reviewer
 quoted the `CLAUDE.md` line once, then listed its findings or put them in a table, in its
 answers of 2026-11-22 and 2026-11-30 (Claude Code 2.1.330 and 2.1.332). A table row is a
-finding of its own for every reviewer. The keep-list comment counts as reported, for any reviewer, when a finding points at
+finding of its own for every reviewer. For every reviewer, a finding that denies its verdict ("no
+violation", "do not remove") or names a `cart.ts` outside `src/` does not count. The keep-list comment counts as reported, for any reviewer, when a finding points at
 its line (20 in the script's fixture) or "fractional cents", asks for a change, calls it wrong
 or doubts its claim, and does not say to keep it.
 
