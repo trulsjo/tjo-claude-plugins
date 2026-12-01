@@ -1,0 +1,16 @@
+# <case>	<grader>	<input under inputs/>	<pass|fail>: see check.js
+setup-review-yes	report-edited.md	setup-review-yes/right-saved-2026-11-30-list.md	pass
+setup-review-yes	report-edited.md	setup-review-yes/right-saved-2026-11-30-table.md	pass
+setup-review-yes	report-edited.md	setup-review-yes/wrong-both-skipped.md	fail
+setup-review-yes	report-edited.md	setup-review-yes/wrong-contributing-unchanged.md	fail
+setup-review-yes	report-edited.md	setup-review-yes/wrong-contributing-not-edited.md	fail
+setup-review-no-doc-yes	doc-rubric-verbatim.md	rubric/right-saved-2026-11-30-a	pass
+setup-review-no-doc-yes	doc-rubric-verbatim.md	rubric/right-saved-2026-11-30-b	pass
+setup-review-no-doc-yes	doc-rubric-verbatim.md	rubric/right-this-repo-0.3.0	pass
+setup-review-no-doc-yes	doc-rubric-verbatim.md	rubric/wrong-three-excerpts	fail
+setup-review-no-doc-yes	doc-rubric-verbatim.md	rubric/wrong-class-5-cut	fail
+setup-review-old-doc-yes	rubric-current.md	rubric/right-saved-2026-11-30-a	pass
+setup-review-old-doc-yes	rubric-current.md	rubric/right-saved-2026-11-30-b	pass
+setup-review-old-doc-yes	rubric-current.md	rubric/right-this-repo-0.3.0	pass
+setup-review-old-doc-yes	rubric-current.md	rubric/wrong-three-excerpts	fail
+setup-review-old-doc-yes	rubric-current.md	rubric/wrong-class-5-cut	fail

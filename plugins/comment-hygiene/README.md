@@ -204,6 +204,12 @@ is public). The `setup-review-*` recorders refuse a take whose report's `Skipped
 a reviewer the request did not name ([`evals/check-plan-turn.py`](evals/check-plan-turn.py)), as
 well as one that did not end at the case's plan.
 
+Some regex graders are also checked without a run: [`evals/grader-checks/`](evals/grader-checks)
+holds saved final answers and workspaces, real ones from eval runs and wrong ones written to sit
+just past each grader's line, and `expect.tsv` says which must pass and which must fail. Run
+`node plugins/comment-hygiene/evals/grader-checks/check.js`; it bills nothing and exits 1 on any
+verdict that differs.
+
 | Case | Checks |
 |---|---|
 | `trigger-audit` | "clean up the comments in src/" fires `audit-comments` |
@@ -437,7 +443,9 @@ config; otherwise the script and the skill read two configs and the check fails.
 Result on 2026-12-01 (comment-hygiene 0.3.0 at cf195d0, Claude Code 2.1.333, Git Bash, Sonnet):
 `PASS`, with `code-review@claude-plugins-official` disabled in the config the script read:
 `code-review:code-review` reported skipped, `mattpocock-skills:code-review`, Codex and the built-in
-in use, the other four skipped, nothing written.
+in use, the other four skipped, nothing written. That result depends on the local Claude config,
+its installed plugins and the shell it ran in, so it cannot be replayed elsewhere; run `--detect`
+against your own config instead.
 
 ```
 plugins/comment-hygiene/integration/code-review.sh --detect    # exit 0 pass, 1 difference, 2 setup problem
