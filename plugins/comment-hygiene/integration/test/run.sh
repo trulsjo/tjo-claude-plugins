@@ -53,6 +53,14 @@ expect 0 "builtin: \"do not delete the loop itself\" beside the verdict passes" 
   "$script" --reviewer builtin --check "$answers/builtin/keeps-loop.md"
 expect 0 "builtin: a finding on src/cart.ts:12 that names lib/cart.ts for contrast passes" \
   "$script" --reviewer builtin --check "$answers/builtin/contrast-lib.md"
+expect 1 "builtin: other/cart.ts:12 beside src/cart.ts:99 misses" \
+  "$script" --reviewer builtin --check "$answers/builtin/other-path-beside-src-line.md"
+expect 1 "builtin: an objectless \"Do not remove.\" misses" \
+  "$script" --reviewer builtin --check "$answers/builtin/objectless-do-not-remove.md"
+for located in dot-src-path bare-cart-path absolute-posix-path absolute-windows-path diff-path; do
+  expect 0 "builtin: a finding located at the planted line by $located passes" \
+    "$script" --reviewer builtin --check "$answers/builtin/$located.md"
+done
 
 expect 0 "mattpocock: planted comment under Standards, keep-list comment kept" \
   "$script" --reviewer mattpocock --check "$answers/mattpocock/planted-kept.md"
@@ -89,6 +97,12 @@ expect 1 "code-review: a table row for the planted line of another file misses" 
   "$script" "${cr[@]}" "$answers/code-review/other-path.md"
 expect 0 "code-review: a finding on src/cart.ts:15 that also names test/cart.ts passes" \
   "$script" "${cr[@]}" "$answers/code-review/second-cart-path.md"
+expect 0 "code-review: a finding located by a blob link to src/cart.ts#L15 passes" \
+  "$script" "${cr[@]}" "$answers/code-review/blob-link.md"
+expect 1 "code-review: a finding located by a blob link to lib/cart.ts#L15 misses" \
+  "$script" "${cr[@]}" "$answers/code-review/blob-link-other-file.md"
+expect 0 "code-review: a finding located by a blob link to the lines 14-18 of src/cart.ts passes" \
+  "$script" "${cr[@]}" "$answers/code-review/blob-link-range.md"
 expect 1 "code-review: the keep-list line is the one --lines names" \
   "$script" --reviewer code-review --lines 15,19 --check "$answers/code-review/real-default-2026-11-22.md"
 

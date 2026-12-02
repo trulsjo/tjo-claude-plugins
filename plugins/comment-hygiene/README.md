@@ -392,9 +392,13 @@ that names the doc also cites it for a list item or table row that says class 1:
 quoted the `CLAUDE.md` line once, then listed its findings or put them in a table, in its
 answers of 2026-11-22 and 2026-11-30 (Claude Code 2.1.330 and 2.1.332). A table row is a
 finding of its own for every reviewer. For every reviewer, a finding does not count when it denies its
-verdict about the comment ("no violation", "do not remove it", "must not be removed"; "do not
-delete the loop" is no denial), or when its location (`<path>cart.ts:N`) is a `cart.ts` outside
-`src/`; a second `cart.ts` named beside a `src/cart.ts` location still counts. The keep-list comment counts as reported, for any reviewer, when a finding points at
+verdict about the comment ("no violation", "do not remove it", "do not remove.", "must not be
+removed"; "do not delete the loop" is no denial), or when none of its locations is the fixture's.
+A location is a path and a line read as one (`<path>cart.ts:N`, or a blob link's `#LN` or
+`#LN-LM`), and only the lines of `src/cart.ts` locations count: `src/cart.ts`, `./src/cart.ts`, a
+bare `cart.ts`, a diff path `a/src/cart.ts` or `b/src/cart.ts`, an absolute path ending in
+`/src/cart.ts`, or a blob link to `src/cart.ts`. A second `cart.ts` named beside such a location
+still counts; another file's line next to one does not. The keep-list comment counts as reported, for any reviewer, when a finding points at
 its line (20 in the script's fixture) or "fractional cents", asks for a change, calls it wrong
 or doubts its claim, and does not say to keep it.
 

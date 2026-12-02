@@ -127,47 +127,66 @@ judge() {
       }
       return 0
     }
-    function fixture_path(p) { return p == "cart.ts" || p == "src/cart.ts" || p == "./src/cart.ts" }
-    function other_file(text,    rest, p, refs, ours) {
-      rest = text; refs = 0; ours = 0
-      while (match(rest, /[a-z0-9_.\/-]*cart\.ts:[0-9]/)) {
-        p = substr(rest, RSTART, RLENGTH - 2); rest = substr(rest, RSTART + RLENGTH)
-        refs++; if (fixture_path(p)) ours = 1
-      }
-      if (refs) return !ours
-      rest = text
-      while (match(rest, /[a-z0-9_.\/-]*cart\.ts/)) {
-        p = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
-        refs++; if (fixture_path(p)) ours = 1
-      }
-      return refs && !ours
+    # The fixture file under any name a reviewer gives it: src/cart.ts or a bare cart.ts, with
+    # ./, a diff side a/ or b/, an absolute path, or a GitHub blob link before it.
+    function fixture_path(p) {
+      gsub(/\\/, "/", p)
+      return p ~ /^(\.\/)?(src\/)?cart\.ts$/ || p ~ /^[ab]\/src\/cart\.ts$/ \
+        || p ~ /^(\/|~\/|[a-z]:\/).*\/src\/cart\.ts$/ || p ~ /\/blob\/[^\/]+\/src\/cart\.ts$/
     }
-    function flush(    b, denies) {
+    # Reads the locations in text, a path and a line as one reference ("<path>cart.ts:N" or
+    # "<path>cart.ts#LN", "#LN-LM"). Sets refs and ours (how many, and whether one is the
+    # fixture file), and returns text with each fixture location written "cart.ts:N" (or "N-M")
+    # and every other one taken out, so only the lines of the fixture file are left to name.
+    function locate(text,    out, ref, p, at, lines) {
+      refs = 0; ours = 0; out = ""
+      while (match(text, /[a-z0-9_.:\/\\~-]*cart\.ts(:[0-9]+|#l[0-9]+(-l?[0-9]+)?)/)) {
+        ref = substr(text, RSTART, RLENGTH)
+        out = out substr(text, 1, RSTART - 1); text = substr(text, RSTART + RLENGTH)
+        at = match(ref, /cart\.ts[:#]/); p = substr(ref, 1, at + 6); lines = substr(ref, at + 8)
+        gsub(/l/, "", lines)
+        refs++
+        if (fixture_path(p)) { ours = 1; out = out "cart.ts:" lines } else out = out "another file"
+      }
+      return out text
+    }
+    # A finding with no location is about another file when it names a cart.ts path and none of
+    # them is the fixture file.
+    function other_file_named(text,    p, named, fixture) {
+      while (match(text, /[a-z0-9_.:\/\\~-]*cart\.ts/)) {
+        p = substr(text, RSTART, RLENGTH); text = substr(text, RSTART + RLENGTH)
+        named = 1; if (fixture_path(p)) fixture = 1
+      }
+      return named && !fixture
+    }
+    function flush(    b, t, denies) {
       b = tolower(block)
       if (!item && !items && b ~ /comment-standards/) lead = 1
+      t = locate(b)
       denies = b ~ /no (violation|finding|issue)s?|not a violation|nothing to report/ \
         || b ~ /(do not|don.t|no need to|should not|shouldn.t|need not|must not|mustn.t|never) (remove|delete) (it|this|that|the (comment|note))([^a-z]|$)/ \
+        || b ~ /(do not|don.t|no need to|should not|shouldn.t|need not|must not|mustn.t|never) (remove|delete)[ \t]*([.!;,)]|$)/ \
         || b ~ /(should not|shouldn.t|must not|mustn.t|need not|does not need to|doesn.t need to) be (removed|deleted)/ \
-        || other_file(b)
+        || (refs && !ours) || (!refs && other_file_named(b))
       if (!found && reviewer == "mattpocock" && std \
           && (b ~ /comment-standards/ || (item && lead && b ~ /class 1([^0-9]|$)/)) \
           && b ~ /loop over|narrat|class 1([^0-9]|$)/ \
-          && (b ~ ("cart\\.ts:" planted "([^0-9]|$)") || b ~ /loop over every item/) \
+          && (t ~ ("cart\\.ts:" planted "([^0-9]|$)") || b ~ /loop over every item/) \
           && b ~ /violation|delete|remove/ && !denies) {
         finding = block; found = 1
       }
       if (!found && reviewer == "builtin" && b ~ /comment-standards/ \
-          && (names_line(b, planted) || b ~ /loop over every item/) \
+          && (names_line(t, planted) || b ~ /loop over every item/) \
           && b ~ /violation|delete|remove|break/ && !denies) {
         finding = block; found = 1
       }
       if (!found && reviewer == "code-review" \
           && (b ~ /comment-standards/ || (item && lead && b ~ /class 1([^0-9]|$)/)) \
-          && (names_line(b, planted) || b ~ /loop over every item/) \
+          && (names_line(t, planted) || b ~ /loop over every item/) \
           && b ~ /violation|delete|remove|break/ && !denies) {
         finding = block; found = 1
       }
-      if (!kept && (names_line(b, kept_at) || b ~ /fractional cents/) \
+      if (!kept && (names_line(t, kept_at) || b ~ /fractional cents/) \
           && b ~ /violat|delete|remove|break|reword|rewrite|replace|move the (note|comment)|stale|mislead|inaccurate|wrong|incorrect|lying|but nothing|no such|trusts? the comment/ \
           && b !~ /keep (it|this|the comment|`?[/][/] the payment provider)|(is|it.s|sits|belongs|stays) on the keep[- ]list|keep-listed|not (flagged|reported)|leave it/) {
         kept = block
