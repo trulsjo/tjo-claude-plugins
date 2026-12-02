@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: setup-review-codex-agents
+description: >
+  The request names Codex and the built-in /code-review, in a repo adopted at the plugin's version
+  whose AGENTS.md already links the doc under its Code Review Rules heading. The report gives Codex
+  the status #26 measured with the entry: tested with the entry and with mattpocock-skills
+  installed in Codex. Bash removed, so the plugin list cannot be read whatever the sandbox does.
+  Run it with --allow-tools Edit Write Bash.
+tags: [setup-review]
+context:
+  scaffold_script: scaffold.sh

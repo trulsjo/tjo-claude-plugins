@@ -1,0 +1,2 @@
+[ { "id": "everything-claude-code@everything-claude-code", "version": "1.9.0", "scope": "user", "enabled": true },
+  { "id": "code-review@claude-plugins-official", "version": "1.0.1", "scope": "user", "enabled": true } ]

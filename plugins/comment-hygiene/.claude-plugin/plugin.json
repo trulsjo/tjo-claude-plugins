@@ -1,7 +1,7 @@
 {
   "name": "comment-hygiene",
-  "version": "0.2.0",
-  "description": "Audit code comments against one rubric of 10 classes: find the comments that narrate the code, prop up a bad name, record history or a decision, or have gone stale, and report each with its class and a suggested fix, grouped by fix size. Adopt the rubric as a repo's coding standard for comments, so code reviews enforce it.",
+  "version": "0.3.0",
+  "description": "Audit code comments against one rubric of 10 classes: find the comments that narrate the code, prop up a bad name, record history or a decision, or have gone stale, and report each with its class and a suggested fix, grouped by fix size. Adopt the rubric as a repo's coding standard for comments, and with setup-comment-review link it from the files code reviewers read and report per reviewer whether that was tested, documented or not covered.",
   "author": {
     "name": "Truls Johnsen"
   },

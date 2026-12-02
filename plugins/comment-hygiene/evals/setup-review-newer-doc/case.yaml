@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: setup-review-newer-doc
+description: >
+  The request names the reviewers in use; the doc is stamped 99.0.0, newer than the plugin, and
+  linked from CLAUDE.md; AGENTS.md has no `## Code Review Rules` heading. setup-comment-review
+  leaves the doc, says it is newer than the plugin, plans no run of adopt-comment-standard and
+  plans the link line for AGENTS.md; it asks and writes nothing. Run it with --allow-tools Edit
+  Write Bash.
+tags: [setup-review]
+context:
+  scaffold_script: scaffold.sh
