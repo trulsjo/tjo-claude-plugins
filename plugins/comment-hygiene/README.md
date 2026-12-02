@@ -207,8 +207,10 @@ well as one that did not end at the case's plan.
 Some regex graders are also checked without a run: [`evals/grader-checks/`](evals/grader-checks)
 holds saved final answers and workspaces, real ones from eval runs and wrong ones written to sit
 just past each grader's line, and `expect.tsv` says which must pass and which must fail. Run
-`node plugins/comment-hygiene/evals/grader-checks/check.js`; it bills nothing and exits 1 on any
-verdict that differs.
+`node plugins/comment-hygiene/evals/grader-checks/check.js`; it bills nothing. It first reads
+every grader file's frontmatter the way `claude plugin eval` ends it, at the first `---`, also one
+inside a line, so a grader the eval could not load fails here too. It exits 1 on a malformed
+frontmatter, on any verdict that differs, and on a manifest with no check, and prints the counts.
 
 | Case | Checks |
 |---|---|
