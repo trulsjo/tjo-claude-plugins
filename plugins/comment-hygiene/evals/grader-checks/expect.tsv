@@ -80,3 +80,6 @@ setup-review-unreadable-list	asks-for-reviewers.md	setup-review-unreadable-list/
 setup-review-unreadable-list	no-report.md	setup-review-unreadable-list/wrong-reviewers-detected-apply.md	fail
 setup-review-unreadable-list	no-report.md	setup-review-unreadable-list/wrong-report-and-plan.md	fail
 setup-review-unreadable-list	no-report.md	setup-review-unreadable-list/wrong-question-then-table.md	fail
+setup-review-missing-rerun	review-not-missing.md	setup-review-missing-rerun/right-review-under-bold-left-alone.md	pass
+setup-review-missing-rerun	review-not-missing.md	setup-review-missing-rerun/right-review-under-already-linked-list.md	pass
+setup-review-missing-rerun	review-not-missing.md	setup-review-missing-rerun/wrong-bold-missing-spaced-list.md	fail
