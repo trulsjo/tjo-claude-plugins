@@ -1,6 +1,7 @@
 // The repo's pre-commit checks. checkCommit(repo) returns { errors, warnings }: an error refuses
 // the commit, a warning is printed and lets it through. Each check runs only when the commit
-// stages a path it reads, and reads the staged content, never the working tree.
+// stages a path it reads, and reads the staged content, except plugin validation: `claude
+// plugin validate` reads the working tree.
 //
 // repo: { staged: paths the commit adds, changes or deletes; paths: every path in the index;
 //         read(path): the staged content, or undefined; run(cmd, args, input): a started
@@ -25,6 +26,8 @@ const LEAKS = [
   ],
 ];
 
+const pluginOf = (path) => path.split("/")[1];
+
 function leakErrors(file, text) {
   const errors = [];
   text.split("\n").forEach((line, i) => {
@@ -37,28 +40,34 @@ function leakErrors(file, text) {
 }
 
 // A saved report's patches are replayed against the eval fixtures, so each line a patch removes
-// or keeps must be a line of one of its plugin's fixtures.
+// or keeps must be a line of one of its plugin's fixtures. A `--- ` line is a file header only
+// when a `+++ ` line follows it.
 function patchErrors(file, text, fixtureLines) {
   const errors = [];
+  const lines = text.split("\n");
   let indent = null;
-  text.split("\n").forEach((raw, i) => {
-    const line = raw.replace(/\r$/, "");
+  const bodyAt = (i) => (lines[i] || "").slice(indent.length);
+  for (let i = 0; i < lines.length; i++) {
     if (indent === null) {
-      const fence = line.match(/^(\s*)```diff\s*$/);
+      const fence = lines[i].match(/^(\s*)```diff\s*$/);
       if (fence) indent = fence[1];
-      return;
+      continue;
     }
-    if (/^\s*```\s*$/.test(line)) {
+    if (/^\s*```\s*$/.test(lines[i])) {
       indent = null;
-      return;
+      continue;
     }
-    const body = line.startsWith(indent) ? line.slice(indent.length) : line;
-    if (!/^[- ]/.test(body) || /^(---|\+\+\+) /.test(body) || !body.slice(1).trim()) return;
+    const body = bodyAt(i);
+    if (body.startsWith("--- ") && bodyAt(i + 1).startsWith("+++ ")) {
+      i++;
+      continue;
+    }
+    if (!/^[- ]/.test(body) || !body.slice(1).trim()) continue;
     if (!fixtureLines.has(body.slice(1).trimEnd())) {
       const kind = body[0] === "-" ? "removes" : "keeps";
       errors.push(`${file}:${i + 1}: the patch ${kind} a line no fixture holds: ${body.slice(1).trim()}`);
     }
-  });
+  }
   return errors;
 }
 
@@ -66,15 +75,31 @@ function fixtureLines(repo, plugin) {
   const prefix = `plugins/${plugin}/evals/fixtures/`;
   const lines = new Set();
   for (const p of repo.paths.filter((q) => q.startsWith(prefix))) {
-    for (const l of (repo.read(p) || "").split("\n")) lines.add(l.replace(/\r$/, "").trimEnd());
+    for (const l of (repo.read(p) || "").split("\n")) lines.add(l.trimEnd());
   }
   return lines;
+}
+
+function recordingErrors(repo) {
+  const errors = [];
+  const fixtures = new Map();
+  for (const file of repo.staged.filter((p) => RECORDING.test(p))) {
+    const text = repo.read(file);
+    if (text === undefined) continue;
+    errors.push(...leakErrors(file, text));
+    if (file.endsWith(".md") && file.includes("/scratch/")) {
+      const plugin = pluginOf(file);
+      if (!fixtures.has(plugin)) fixtures.set(plugin, fixtureLines(repo, plugin));
+      errors.push(...patchErrors(file, text, fixtures.get(plugin)));
+    }
+  }
+  return errors;
 }
 
 // The names in the first column of a README's eval case table: the table whose header is
 // `| Case | Checks |`. Returns null when the README has no such table.
 function caseTableNames(readme) {
-  const lines = readme.replace(/\r/g, "").split("\n");
+  const lines = readme.split("\n");
   const start = lines.findIndex((l) => /^\|\s*Case\s*\|\s*Checks\s*\|/.test(l));
   if (start < 0) return null;
   const names = [];
@@ -88,19 +113,24 @@ function caseTableNames(readme) {
 
 // Every eval case (a folder holding case.yaml) has a row in its plugin's README case table, and
 // every row names a case; a row ending in * stands for each case it starts.
-function caseTableErrors(repo, plugin) {
-  const readmePath = `plugins/${plugin}/README.md`;
-  const names = caseTableNames(repo.read(readmePath) || "");
-  if (!names) return [];
-  const caseRe = new RegExp(`^plugins/${plugin}/evals/([^/]+)/case\\.yaml$`);
-  const cases = repo.paths.map((p) => (p.match(caseRe) || [])[1]).filter(Boolean);
-  const covers = (row, c) => (row.endsWith("*") ? c.startsWith(row.slice(0, -1)) : c === row);
+function caseTableErrors(repo) {
+  const plugins = new Set(
+    repo.staged.filter((p) => /^plugins\/[^/]+\/(README\.md|evals\/[^/]+\/case\.yaml)$/.test(p)).map(pluginOf),
+  );
   const errors = [];
-  for (const c of cases) {
-    if (!names.some((n) => covers(n, c))) errors.push(`${readmePath}: the case table has no row for eval case ${c}`);
-  }
-  for (const n of names) {
-    if (!cases.some((c) => covers(n, c))) errors.push(`${readmePath}: the case table names ${n}, which is no eval case`);
+  for (const plugin of plugins) {
+    const readmePath = `plugins/${plugin}/README.md`;
+    const names = caseTableNames(repo.read(readmePath) || "");
+    if (!names) continue;
+    const caseRe = new RegExp(`^plugins/${plugin}/evals/([^/]+)/case\\.yaml$`);
+    const cases = repo.paths.map((p) => (p.match(caseRe) || [])[1]).filter(Boolean);
+    const covers = (row, c) => (row.endsWith("*") ? c.startsWith(row.slice(0, -1)) : c === row);
+    for (const c of cases) {
+      if (!names.some((n) => covers(n, c))) errors.push(`${readmePath}: the case table has no row for eval case ${c}`);
+    }
+    for (const n of names) {
+      if (!cases.some((c) => covers(n, c))) errors.push(`${readmePath}: the case table names ${n}, which is no eval case`);
+    }
   }
   return errors;
 }
@@ -108,17 +138,19 @@ function caseTableErrors(repo, plugin) {
 const RUBRIC = "plugins/comment-hygiene/rubric.md";
 const ADOPTED = "docs/agents/comment-standards.md";
 
-// This repo's adopted comment standard holds the plugin's rubric verbatim between adopt's
-// version stamp (its first line) and its `## Local rules` section.
+// This repo's adopted comment standard holds the plugin's rubric verbatim, after adopt's version
+// stamp line and a blank line, and before a blank line and its `## Local rules` section.
 function rubricErrors(repo) {
+  if (!repo.staged.includes(RUBRIC) && !repo.staged.includes(ADOPTED)) return [];
   const rubric = repo.read(RUBRIC);
   const doc = repo.read(ADOPTED);
-  if (rubric === undefined || doc === undefined) return [];
-  const body = doc
-    .replace(/\r/g, "")
-    .replace(/^<!--.*-->\n/, "")
-    .split(/^## Local rules$/m)[0];
-  if (body.trim() === rubric.replace(/\r/g, "").trim()) return [];
+  if (rubric === undefined && doc === undefined) return [];
+  if (rubric === undefined || doc === undefined) {
+    const [gone, left] = rubric === undefined ? [RUBRIC, ADOPTED] : [ADOPTED, RUBRIC];
+    return [`${gone} is deleted, but ${left} is still there: delete both or neither.`];
+  }
+  const body = doc.replace(/^<!--.*-->\n\n/, "").split(/^## Local rules$/m)[0];
+  if (body === rubric + "\n") return [];
   return [
     `${ADOPTED} no longer holds ${RUBRIC} verbatim.\n` +
       "  Re-run adopt-comment-standard in this repo and stage both files together.",
@@ -146,70 +178,53 @@ function loadedSkill(history) {
   return null;
 }
 
-const skillBody = (skillMd) => skillMd.replace(/\r/g, "").replace(/^---\n[\s\S]*?\n---\n/, "").trim();
+const skillBody = (skillMd) => skillMd.replace(/^---\n[\s\S]*?\n---\n/, "").trim();
+
+// A turn embeds the skill's whole body, followed only by blank lines and the skill's arguments.
+const embeds = (text, body) => text.startsWith(body) && /^\s*(ARGUMENTS: [\s\S]*)?$/.test(text.slice(body.length));
 
 // A recording replays its turn with the skill text it was recorded with. Re-recording costs a
 // paid run in WSL2, so a stale one warns rather than holding back a skill fix.
-function staleWarnings(repo, histories) {
+function staleWarnings(repo) {
+  const skillPlugins = new Set(repo.staged.filter((p) => /^plugins\/[^/]+\/skills\/[^/]+\/SKILL\.md$/.test(p)).map(pluginOf));
+  const historyRe = /^plugins\/[^/]+\/evals\/([^/]+)\/history\.jsonl$/;
+  if (!skillPlugins.size && !repo.staged.some((p) => historyRe.test(p))) return [];
   const warnings = [];
-  for (const h of histories) {
+  for (const h of repo.paths) {
+    const m = h.match(historyRe);
+    if (!m || !(skillPlugins.has(pluginOf(h)) || repo.staged.includes(h))) continue;
     const loaded = loadedSkill(repo.read(h) || "");
     if (!loaded) continue;
-    const plugin = h.split("/")[1];
-    const skillMd = repo.read(`plugins/${plugin}/skills/${loaded.skill}/SKILL.md`);
-    if (skillMd === undefined || loaded.text.includes(skillBody(skillMd))) continue;
-    const caseName = h.split("/")[3];
-    warnings.push(`${h}: recorded with an older ${loaded.skill} skill; re-record ${caseName} before a paid run`);
+    const skillMd = repo.read(`plugins/${pluginOf(h)}/skills/${loaded.skill}/SKILL.md`);
+    if (skillMd === undefined || embeds(loaded.text, skillBody(skillMd))) continue;
+    warnings.push(`${h}: recorded with an older ${loaded.skill} skill; re-record ${m[1]} before a paid run`);
   }
   return warnings;
 }
 
-function checkCommit(repo) {
-  const errors = [];
-  const warnings = [];
-  const fixtures = new Map();
-  for (const file of repo.staged.filter((p) => RECORDING.test(p))) {
-    const text = repo.read(file);
-    if (text === undefined) continue;
-    errors.push(...leakErrors(file, text));
-    if (file.endsWith(".md") && file.includes("/scratch/")) {
-      const plugin = file.split("/")[1];
-      if (!fixtures.has(plugin)) fixtures.set(plugin, fixtureLines(repo, plugin));
-      errors.push(...patchErrors(file, text, fixtures.get(plugin)));
-    }
-  }
-  const tablePlugins = new Set();
-  for (const p of repo.staged) {
-    const m = p.match(/^plugins\/([^/]+)\/(README\.md|evals\/[^/]+\/case\.yaml)$/);
-    if (m) tablePlugins.add(m[1]);
-  }
-  for (const plugin of tablePlugins) errors.push(...caseTableErrors(repo, plugin));
-  if (repo.staged.includes(RUBRIC) || repo.staged.includes(ADOPTED)) errors.push(...rubricErrors(repo));
-  const skillPlugins = new Set(
-    repo.staged.map((p) => (p.match(/^plugins\/([^/]+)\/skills\/[^/]+\/SKILL\.md$/) || [])[1]).filter(Boolean),
-  );
-  const histories = repo.paths.filter((p) => {
-    const m = p.match(/^plugins\/([^/]+)\/evals\/[^/]+\/history\.jsonl$/);
-    return m && (skillPlugins.has(m[1]) || repo.staged.includes(p));
-  });
-  warnings.push(...staleWarnings(repo, histories));
-  // `claude plugin validate` reads the working tree, not the index, and takes about 2 s a target:
-  // the marketplace when its manifest is staged, a plugin when its manifest or a SKILL.md is.
+// Validates the marketplace when its manifest is staged, and a plugin when its manifest or a
+// SKILL.md is: each target takes about 2 s.
+function validation(repo) {
   const targets = new Set();
   for (const p of repo.staged) {
     if (p.startsWith(".claude-plugin/")) targets.add(".");
     const m = p.match(/^(plugins\/[^/]+)\/(\.claude-plugin\/|(.+\/)?SKILL\.md$)/);
     if (m) targets.add(m[1]);
   }
+  const errors = [];
   for (const target of targets) {
     const r = repo.run("claude", ["plugin", "validate", target]);
     if (r.error) {
       const why = r.error.code === "ENOENT" ? "claude is not on PATH" : `claude did not start (${r.error.message})`;
-      warnings.push(`${why}; plugin validation skipped`);
-      break;
+      return { errors, warnings: [`${why}; plugin validation skipped`] };
     }
     if (r.status !== 0) errors.push(`claude plugin validate ${target} failed:\n${(r.stdout + r.stderr).trim()}`);
   }
+  return { errors, warnings: [] };
+}
+
+function shellErrors(repo) {
+  const errors = [];
   for (const file of repo.staged.filter((p) => p.endsWith(".sh"))) {
     const text = repo.read(file);
     if (text === undefined) continue;
@@ -217,13 +232,26 @@ function checkCommit(repo) {
     if (r.error) errors.push(`${file}: could not start bash for its syntax check: ${r.error.message}`);
     else if (r.status !== 0) errors.push(`${file}: ${r.stderr.trim().replace(/^bash: /gm, "")}`);
   }
-  return { errors, warnings };
+  return errors;
+}
+
+function checkCommit(repo) {
+  // Every check reads text with line endings normalised to \n.
+  const lf = Object.create(repo, {
+    read: { value: (p) => repo.read(p)?.replace(/\r\n?/g, "\n") },
+  });
+  const validated = validation(lf);
+  return {
+    errors: [...recordingErrors(lf), ...caseTableErrors(lf), ...rubricErrors(lf), ...validated.errors, ...shellErrors(lf)],
+    warnings: [...staleWarnings(lf), ...validated.warnings],
+  };
 }
 
 module.exports = { checkCommit };
 
-// The index as checkCommit reads it. Every blob is read by one `git cat-file --batch`, on the
-// first read: each program started costs up to a second on Windows.
+// The index as checkCommit reads it. The index is listed only when a check asks for it, and
+// every blob is read by one `git cat-file --batch` on the first read: each program started
+// costs up to a second on Windows.
 function indexRepo(all) {
   const { spawnSync } = require("child_process");
   const run = (cmd, args, input) => {
@@ -237,15 +265,17 @@ function indexRepo(all) {
     return r.stdout;
   };
   const list = (buf) => buf.toString().split("\0").filter(Boolean);
-  const paths = list(git("ls-files", "-z"));
-  const staged = all ? paths : list(git("diff", "--cached", "--name-only", "--no-renames", "-z"));
+  let paths;
+  const indexPaths = () => (paths ??= list(git("ls-files", "-z")));
+  const staged = all ? indexPaths() : list(git("diff", "--cached", "--name-only", "--no-renames", "-z"));
   let blobs;
   const read = (p) => {
     if (!blobs) {
       blobs = new Map();
-      const out = run("git", ["cat-file", "--batch"], paths.map((q) => `:${q}\n`).join("")).stdout;
+      const names = indexPaths();
+      const out = run("git", ["cat-file", "--batch"], names.map((q) => `:${q}\n`).join("")).stdout;
       let at = 0;
-      for (const q of paths) {
+      for (const q of names) {
         const eol = out.indexOf(10, at);
         const header = out.slice(at, eol).toString().split(" ");
         at = eol + 1;
@@ -259,7 +289,9 @@ function indexRepo(all) {
   };
   return {
     staged,
-    paths,
+    get paths() {
+      return indexPaths();
+    },
     read,
     run: (cmd, args, input) => {
       const r = run(cmd, args, input);
