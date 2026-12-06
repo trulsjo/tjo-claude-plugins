@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# This repo's pre-commit checks, all in one node run; the root README's "Pre-commit checks"
+# section lists them and says how to turn them on.
+exec node .githooks/checks.js
