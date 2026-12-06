@@ -22,14 +22,14 @@ Inside Claude Code: `/plugin marketplace add trulsjo/tjo-claude-plugins`, then `
 `.githooks/pre-commit` checks what a commit stages, reading the staged copy of each file. Turn it on in a clone with one of:
 
 - `git config core.hooksPath .githooks`
-- `git config hooks.repoHooks .githooks`, when your global hooks run a repo's own hooks after their own checks (a repo-level `core.hooksPath` would turn the global ones off).
+- `git config hooks.repoHooks .githooks`, when your global hooks run a repo's own hooks after their own checks. A repo-level `core.hooksPath` replaces a global one, as a repo's config overrides the global config ([git-config](https://git-scm.com/docs/git-config#FILES)), so the global hooks would no longer run.
 
 It needs bash, node and git; `claude` too for plugin validation, which is skipped with one line when `claude` is not on PATH. Each check runs only when the commit stages a file it reads:
 
 | Check | Runs when the commit stages | Fails on |
 |---|---|---|
 | Recordings | an eval case's `history.jsonl` or a saved report under its `scratch/` | anything of the recording machine or account: a home or user folder, a `/tmp/` name other than `/tmp/comments-eval`, a `claude-<uid>` task folder, a thinking block or signature, a request or message ID, an account field or an email address; and in a saved report, a patch line (removed or context) that no file under the plugin's `evals/fixtures/` holds |
-| Plugin validation | the marketplace manifest, a plugin's `.claude-plugin/` or a `SKILL.md` | `claude plugin validate` on the marketplace or that plugin (it reads the working tree) |
+| Plugin validation | the marketplace manifest, a plugin's `.claude-plugin/` or a `SKILL.md` | `claude plugin validate` on the marketplace or that plugin. It reads the working tree, not the staged copy: checked 2026-12-07 with Claude Code 2.1.337, where a valid staged manifest with a broken working copy failed |
 | Shell syntax | a `.sh` file | `bash -n` |
 | Eval case table | a plugin's `README.md` or an eval `case.yaml` | an eval case with no row in the README's `\| Case \| Checks \|` table, or a row naming no case; a row ending in `*` stands for every case it starts |
 | Adopted rubric | `plugins/comment-hygiene/rubric.md` or `docs/agents/comment-standards.md` | the adopted doc no longer holding the rubric verbatim between its version stamp and `## Local rules`: re-run `adopt-comment-standard` and stage both |

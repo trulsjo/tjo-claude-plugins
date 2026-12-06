@@ -224,6 +224,41 @@ test("a recording matching its skill, line endings aside, gives no warning", () 
   assert.deepStrictEqual(checkCommit(repo(files, [H], quiet)).warnings, []);
 });
 
+for (const [what, current] of [
+  ["its last line cut", "# alpha\n\nSame."],
+  ["its first line cut", "Same.\n\nMore."],
+]) {
+  test(`a skill with ${what} leaves its recording stale`, () => {
+    const files = { [skillA]: skillFile(current), [H]: history("alpha", "# alpha\r\n\r\nSame.\r\n\r\nMore.") };
+    assert.strictEqual(checkCommit(repo(files, [skillA], quiet)).warnings.length, 1);
+  });
+}
+
+test("a rubric with a blank line added at its end is no longer held verbatim", () => {
+  const files = { [RU]: rubric + "\r\n\r\n", [DOC]: adopted(rubric.replace(/\r/g, "")) };
+  assert.strictEqual(checkCommit(repo(files, [RU])).errors.length, 1);
+});
+
+test("deleting the adopted doc while the rubric stays is refused", () => {
+  const { errors } = checkCommit(repo({ [RU]: rubric }, [DOC]));
+  assert.strictEqual(errors.length, 1);
+  assert.match(errors[0], /comment-standards\.md is deleted/);
+});
+
+test("a removed patch line starting with -- is checked like any other", () => {
+  const text = report("  --- a comment no fixture holds\n  +x\n");
+  assert.strictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors.length, 1);
+});
+
+test("a commit staging nothing the checks read does not list the index", () => {
+  const r = repo({ "a.txt": "x" }, ["a.txt"]);
+  const { paths } = r;
+  let listed = false;
+  Object.defineProperty(r, "paths", { get: () => ((listed = true), paths) });
+  checkCommit(r);
+  assert.strictEqual(listed, false);
+});
+
 test("the recorder's own rewrites are not leaks", () => {
   const text =
     '{"cwd":"/tmp/comments-eval","x":"~/notes ${CLAUDE_PLUGIN_ROOT}/skills/a tasks/b.output",' +
