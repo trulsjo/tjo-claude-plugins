@@ -1,0 +1,117 @@
+// Commits in a throwaway repository with this hook turned on, and checks what it refuses.
+const test = require("node:test");
+const assert = require("node:assert");
+const { spawnSync } = require("child_process");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+
+const hooks = path.join(__dirname, "..");
+const skillText = "---\nname: audit\n---\n\n# audit\n\nAudit the comments.\n";
+const recorded = (body) =>
+  JSON.stringify({
+    type: "user",
+    message: { role: "user", content: [{ type: "text", text: `Base directory for this skill: \${CLAUDE_PLUGIN_ROOT}/skills/audit\n\n${body}` }] },
+  }) + "\n";
+const base = {
+  "plugins/comment-hygiene/README.md": "# x\n\n| Case | Checks |\n|---|---|\n| `audit-one` | y |\n",
+  "plugins/comment-hygiene/evals/audit-one/case.yaml": "name: audit-one\n",
+  "plugins/comment-hygiene/evals/audit-one/history.jsonl": recorded("# audit\n\nAudit the comments."),
+  "plugins/comment-hygiene/evals/fixtures/src/a.ts": "const d = 1;\n",
+  "plugins/comment-hygiene/skills/audit/SKILL.md": skillText,
+  "plugins/comment-hygiene/rubric.md": "# Rubric\n",
+  "docs/agents/comment-standards.md": "<!-- stamp -->\n\n# Rubric\n\n## Local rules\n",
+  "scripts/run.sh": "echo ok\n",
+};
+
+// A fresh repository holding `base`, committed without the hook, then with the hook turned on.
+function freshRepo() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "precommit-"));
+  const git = (...args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+  git("init", "-q");
+  for (const [k, v] of [["user.name", "t"], ["user.email", "t@t"], ["commit.gpgsign", "false"]]) git("config", k, v);
+  fs.cpSync(hooks, path.join(dir, ".githooks"), { recursive: true });
+  write(dir, base);
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "base");
+  git("config", "core.hooksPath", ".githooks");
+  return { dir, git };
+}
+
+function write(dir, files) {
+  for (const [p, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true });
+    fs.writeFileSync(path.join(dir, p), text);
+  }
+}
+
+// Stages `files` and commits; returns git's exit status and the hook's output.
+function commit(files, env = process.env) {
+  const { dir, git } = freshRepo();
+  write(dir, files);
+  git("add", "-A");
+  const r = spawnSync("git", ["commit", "-q", "-m", "change"], { cwd: dir, encoding: "utf8", env });
+  fs.rmSync(dir, { recursive: true, force: true });
+  return { status: r.status, output: r.stdout + r.stderr };
+}
+
+test("a history holding a home path is refused, naming the file and line", () => {
+  const r = commit({ "plugins/comment-hygiene/evals/audit-one/history.jsonl": recorded("# audit\n\nAudit the comments.") + '{"cwd":"/home/someone"}\n' });
+  assert.strictEqual(r.status, 1, r.output);
+  assert.match(r.output, /audit-one\/history\.jsonl:2: holds a home folder/);
+});
+
+test("a saved report whose patch removes a line no fixture holds is refused", () => {
+  const r = commit({ "plugins/comment-hygiene/evals/audit-one/scratch/r.md": "```diff\n-const d = 2;\n+const e = 1;\n```\n" });
+  assert.strictEqual(r.status, 1, r.output);
+  assert.match(r.output, /scratch\/r\.md:2: the patch removes a line no fixture holds/);
+});
+
+test("the staged copy of a shell script is checked, not the working tree's", () => {
+  const { dir, git } = freshRepo();
+  write(dir, { "scripts/run.sh": "if true; then\n" });
+  git("add", "-A");
+  write(dir, { "scripts/run.sh": "echo fine\n" });
+  const r = spawnSync("git", ["commit", "-q", "-m", "x"], { cwd: dir, encoding: "utf8" });
+  assert.strictEqual(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /scripts\/run\.sh: line \d+: syntax error/);
+  git("add", "-A");
+  write(dir, { "scripts/run.sh": "if true; then\n" });
+  assert.strictEqual(git("commit", "-q", "-m", "y").status, 0);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("a new eval case with no row in the case table is refused", () => {
+  const r = commit({ "plugins/comment-hygiene/evals/audit-two/case.yaml": "name: audit-two\n" });
+  assert.strictEqual(r.status, 1, r.output);
+  assert.match(r.output, /no row for eval case audit-two/);
+});
+
+test("a rubric change is refused alone and passes with the re-adopted doc", () => {
+  const rubric = { "plugins/comment-hygiene/rubric.md": "# Rubric\n\nNew rule.\n" };
+  const alone = commit(rubric);
+  assert.strictEqual(alone.status, 1, alone.output);
+  assert.match(alone.output, /Re-run adopt-comment-standard/);
+  const both = commit({ ...rubric, "docs/agents/comment-standards.md": "<!-- stamp -->\n\n# Rubric\n\nNew rule.\n\n## Local rules\n" });
+  assert.strictEqual(both.status, 0, both.output);
+});
+
+test("a skill change that leaves a recording stale commits with a warning", () => {
+  const r = commit({ "plugins/comment-hygiene/skills/audit/SKILL.md": skillText.replace("Audit", "Check") });
+  assert.strictEqual(r.status, 0, r.output);
+  assert.match(r.output, /warning: .*audit-one\/history\.jsonl: recorded with an older audit skill/);
+});
+
+test("without claude on PATH a manifest commit passes with one skip line", () => {
+  const hasClaude = (d) => ["claude", "claude.exe", "claude.cmd"].some((n) => fs.existsSync(path.join(d, n)));
+  const PATH = process.env.PATH.split(path.delimiter).filter((d) => !hasClaude(d)).join(path.delimiter);
+  const r = commit({ "plugins/comment-hygiene/.claude-plugin/plugin.json": '{"name":"comment-hygiene"}\n' }, { ...process.env, PATH });
+  assert.strictEqual(r.status, 0, r.output);
+  assert.match(r.output, /claude is not on PATH; plugin validation skipped/);
+});
+
+test("a commit touching nothing the checks read passes", () => {
+  const r = commit({ "notes.txt": "hello\n" });
+  assert.strictEqual(r.status, 0, r.output);
+  assert.strictEqual(r.output.trim(), "");
+});

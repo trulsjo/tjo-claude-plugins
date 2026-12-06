@@ -1,0 +1,2 @@
+# Git runs this hook with bash, which reads a carriage return as part of each command.
+.githooks/pre-commit text eol=lf

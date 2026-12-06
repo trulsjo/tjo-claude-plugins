@@ -1,0 +1,241 @@
+// Tests of checkCommit, the checks the pre-commit hook runs, on in-memory repositories.
+const test = require("node:test");
+const assert = require("node:assert");
+const { checkCommit } = require("../checks.js");
+
+// A repository whose index holds `files` (path -> content), with `staged` the paths the commit
+// changes (a staged path missing from `files` is a deletion). `run` stands in for programs the
+// checks start; by default each succeeds silently and is recorded in `started`.
+function repo(files, staged, run) {
+  const started = [];
+  return {
+    started,
+    staged,
+    paths: Object.keys(files),
+    read: (p) => files[p],
+    run: (cmd, args, input) => {
+      started.push([cmd, ...args].join(" "));
+      return run ? run(cmd, args, input) : { status: 0, stdout: "", stderr: "" };
+    },
+  };
+}
+
+const H = "plugins/p/evals/case-a/history.jsonl";
+
+test("a history holding a home folder is refused, naming the file and line", () => {
+  const r = repo({ [H]: '{"a":1}\n{"cwd":"/home/someone/x"}\n' }, [H]);
+  const { errors } = checkCommit(r);
+  assert.strictEqual(errors.length, 1);
+  assert.match(errors[0], /plugins\/p\/evals\/case-a\/history\.jsonl:2: .*home/);
+});
+
+const R = "plugins/p/evals/case-a/scratch/report.md";
+for (const [what, planted] of [
+  ["a /tmp/ name", "see /tmp/audit-repo.Ab12Cd/src"],
+  ["a task folder", "tasks at /var/claude-1000/proj/"],
+  ["a thinking signature", '{"type":"thinking","signature":"abc"}'],
+  ["a message ID", "msg_01AbCdEfGhIjKlMnOp"],
+  ["a Windows user folder", "C:\\\\Users\\\\someone\\\\x"],
+  ["an email address", "mail someone@mailbox.org"],
+]) {
+  test(`a saved report holding ${what} is refused, naming the line`, () => {
+    const { errors } = checkCommit(repo({ [R]: `ok\n${planted}\n` }, [R]));
+    assert.strictEqual(errors.length, 1, errors.join("\n"));
+    assert.match(errors[0], /scratch\/report\.md:2: /);
+  });
+}
+
+const F = "plugins/p/evals/fixtures/shop/src/cart.ts";
+const fixture = "const d = pct / 100;\r\n  // Round to cents.\r\nreturn t * d;\r\n";
+const report = (patch) => `# Report\n\n- refactor:\n  \`\`\`diff\n${patch}  \`\`\`\n`;
+
+test("a saved report whose patch removes and keeps fixture lines passes", () => {
+  const text = report("  -const d = pct / 100;\n  +const fraction = pct / 100;\n     // Round to cents.\n");
+  assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
+});
+
+test("a saved report whose patch removes a line no fixture holds is refused, naming it", () => {
+  const text = report("  -const d = pct / 1000;\n  +const fraction = pct / 100;\n");
+  const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
+  assert.strictEqual(errors.length, 1, errors.join("\n"));
+  assert.match(errors[0], /scratch\/report\.md:5: .*no fixture.*pct \/ 1000/);
+});
+
+test("a context line no fixture holds is refused", () => {
+  const text = report("  -const d = pct / 100;\n     // Round to dollars.\n");
+  assert.strictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors.length, 1);
+});
+
+const { spawnSync } = require("child_process");
+const realRun = (cmd, args, input) => {
+  const r = spawnSync(cmd, args, { input, encoding: "utf8" });
+  return r.error ? { error: r.error } : { status: r.status, stdout: r.stdout, stderr: r.stderr };
+};
+
+test("a staged shell script with a syntax error is refused, naming it", () => {
+  const r = repo({ "a/ok.sh": "echo hi\n", "a/bad.sh": "if true; then\n  echo\n" }, ["a/ok.sh", "a/bad.sh"], realRun);
+  const { errors } = checkCommit(r);
+  assert.strictEqual(errors.length, 1, errors.join("\n"));
+  assert.match(errors[0], /^a\/bad\.sh: /);
+});
+
+test("a commit staging no shell script starts no bash", () => {
+  const r = repo({ "a/bad.sh": "if true; then\n", "b.txt": "x" }, ["b.txt"]);
+  assert.deepStrictEqual(checkCommit(r).errors, []);
+  assert.deepStrictEqual(r.started, []);
+});
+
+test("a deleted shell script is not checked", () => {
+  const r = repo({}, ["gone.sh"]);
+  assert.deepStrictEqual(checkCommit(r).errors, []);
+  assert.deepStrictEqual(r.started, []);
+});
+
+const MP = ".claude-plugin/marketplace.json";
+const PJ = "plugins/p/.claude-plugin/plugin.json";
+const SK = "plugins/p/skills/s/SKILL.md";
+const manifests = { [MP]: "{}", [PJ]: "{}", [SK]: "---\nname: s\n---\nbody\n" };
+
+test("a staged SKILL.md validates its plugin only", () => {
+  const r = repo(manifests, [SK]);
+  assert.deepStrictEqual(checkCommit(r).errors, []);
+  assert.deepStrictEqual(r.started, ["claude plugin validate plugins/p"]);
+});
+
+test("a staged marketplace manifest validates the marketplace", () => {
+  const r = repo(manifests, [MP]);
+  checkCommit(r);
+  assert.deepStrictEqual(r.started, ["claude plugin validate ."]);
+});
+
+test("a failed validation is refused with validate's output", () => {
+  const r = repo(manifests, [PJ], () => ({ status: 1, stdout: "✘ name: Required\n", stderr: "" }));
+  const { errors } = checkCommit(r);
+  assert.strictEqual(errors.length, 1);
+  assert.match(errors[0], /plugins\/p.*\n.*name: Required/);
+});
+
+test("without claude on PATH, validation is skipped with one warning", () => {
+  const r = repo(manifests, [PJ], () => ({ error: Object.assign(new Error("spawn claude ENOENT"), { code: "ENOENT" }) }));
+  const { errors, warnings } = checkCommit(r);
+  assert.deepStrictEqual(errors, []);
+  assert.strictEqual(warnings.length, 1);
+  assert.match(warnings[0], /claude.*not on PATH.*skipped/);
+});
+
+test("a commit staging no manifest or SKILL.md starts no claude", () => {
+  const r = repo({ ...manifests, "plugins/p/README.md": "x" }, ["plugins/p/README.md"]);
+  checkCommit(r);
+  assert.deepStrictEqual(r.started, []);
+});
+
+const RM = "plugins/p/README.md";
+const caseYaml = (name) => `plugins/p/evals/${name}/case.yaml`;
+const readme = (rows) =>
+  "# p\n\n| Reviewer | Id |\n|---|---|\n| `feature-dev` | x |\n\n## Evals\n\n| Case | Checks |\n|---|---|\n" +
+  rows.map((r) => `| \`${r}\` | does a thing |\n`).join("") +
+  "\nAfter the table.\n";
+
+test("a staged eval case with no row in the README's case table is refused, naming it", () => {
+  const files = { [RM]: readme(["audit-one"]), [caseYaml("audit-one")]: "x", [caseYaml("audit-two")]: "x" };
+  const { errors } = checkCommit(repo(files, [caseYaml("audit-two")]));
+  assert.deepStrictEqual(errors, [`${RM}: the case table has no row for eval case audit-two`]);
+});
+
+test("a case-table row naming no eval case is refused", () => {
+  const files = { [RM]: readme(["audit-one", "audit-gone"]), [caseYaml("audit-one")]: "x" };
+  const { errors } = checkCommit(repo(files, [RM]));
+  assert.deepStrictEqual(errors, [`${RM}: the case table names audit-gone, which is no eval case`]);
+});
+
+test("a deleted eval case still in the table is refused", () => {
+  const files = { [RM]: readme(["audit-one", "audit-two"]), [caseYaml("audit-one")]: "x" };
+  assert.strictEqual(checkCommit(repo(files, [caseYaml("audit-two")])).errors.length, 1);
+});
+
+test("a starred row stands for every case it matches, and other tables are not read", () => {
+  const files = {
+    [RM]: readme(["audit-one", "audit-keep-*"]),
+    [caseYaml("audit-one")]: "x",
+    [caseYaml("audit-keep-a")]: "x",
+    [caseYaml("audit-keep-b")]: "x",
+  };
+  assert.deepStrictEqual(checkCommit(repo(files, [RM])).errors, []);
+});
+
+const RU = "plugins/comment-hygiene/rubric.md";
+const DOC = "docs/agents/comment-standards.md";
+const rubric = "# Comments\r\n\r\nSay what, not how.\r\n";
+const adopted = (body, local = "") =>
+  `<!-- Installed by comment-hygiene:adopt-comment-standard, version 0.3.0. -->\n\n${body}\n## Local rules\n${local}`;
+
+test("a rubric change without the re-adopted doc is refused, saying how to fix it", () => {
+  const files = { [RU]: rubric.replace("how", "how or why"), [DOC]: adopted(rubric.replace(/\r/g, "")) };
+  const { errors } = checkCommit(repo(files, [RU]));
+  assert.strictEqual(errors.length, 1);
+  assert.match(errors[0], /comment-standards\.md.*rubric\.md[\s\S]*re-run adopt-comment-standard/i);
+});
+
+test("a rubric change staged with the re-adopted doc passes", () => {
+  const changed = rubric.replace("how", "how or why");
+  const files = { [RU]: changed, [DOC]: adopted(changed.replace(/\r/g, "")) };
+  assert.deepStrictEqual(checkCommit(repo(files, [RU, DOC])).errors, []);
+});
+
+test("a changed stamp or Local rules section does not trip the rubric check", () => {
+  const doc = adopted(rubric, "- our own rule\n").replace("0.3.0", "0.4.0");
+  assert.deepStrictEqual(checkCommit(repo({ [RU]: rubric, [DOC]: doc }, [DOC])).errors, []);
+});
+
+const skillA = "plugins/p/skills/alpha/SKILL.md";
+const skillB = "plugins/p/skills/beta/SKILL.md";
+const H2 = "plugins/p/evals/case-b/history.jsonl";
+const skillFile = (body) => `---\nname: x\n---\n\n${body}\n`;
+// A recorded first turn: the user asks, the model loads `skill`, whose text the turn embeds.
+const history = (skill, body) =>
+  [
+    { type: "user", message: { role: "user", content: "please, and mind the beta skill" } },
+    {
+      type: "user",
+      message: {
+        role: "user",
+        content: [{ type: "text", text: `Base directory for this skill: \${CLAUDE_PLUGIN_ROOT}/skills/${skill}\n\n${body}\n\nARGUMENTS: src/` }],
+      },
+    },
+  ]
+    .map((e) => JSON.stringify(e))
+    .join("\n") + "\n";
+const quiet = () => ({ status: 0, stdout: "", stderr: "" });
+
+test("a skill change that leaves a recording stale commits with a warning naming the case", () => {
+  const files = {
+    [skillA]: skillFile("# alpha\n\nNew text."),
+    [skillB]: skillFile("# beta"),
+    [H]: history("alpha", "# alpha\r\n\r\nOld text."),
+    [H2]: history("beta", "# beta"),
+  };
+  const { errors, warnings } = checkCommit(repo(files, [skillA, skillB], quiet));
+  assert.deepStrictEqual(errors, []);
+  assert.deepStrictEqual(warnings, [`${H}: recorded with an older alpha skill; re-record case-a before a paid run`]);
+});
+
+test("a recording matching its skill, line endings aside, gives no warning", () => {
+  const files = { [skillA]: skillFile("# alpha\n\nSame."), [H]: history("alpha", "# alpha\r\n\r\nSame.") };
+  assert.deepStrictEqual(checkCommit(repo(files, [H], quiet)).warnings, []);
+});
+
+test("the recorder's own rewrites are not leaks", () => {
+  const text =
+    '{"cwd":"/tmp/comments-eval","x":"~/notes ${CLAUDE_PLUGIN_ROOT}/skills/a tasks/b.output",' +
+    '"y":"deploy@shop.example.com, see@CLAUDE.md"}\n';
+  assert.deepStrictEqual(checkCommit(repo({ [H]: text }, [H])).errors, []);
+});
+
+test("a commit staging no recording does not read one", () => {
+  const read = [];
+  const r = repo({ [H]: "/home/someone\n", "a.txt": "x" }, ["a.txt"]);
+  const inner = r.read;
+  r.read = (p) => (read.push(p), inner(p));
+  assert.deepStrictEqual(checkCommit(r).errors, []);
+  assert.ok(!read.includes(H));
+});
