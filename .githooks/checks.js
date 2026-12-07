@@ -61,7 +61,8 @@ const LIST_MARKER = /^ *(?:[-*+]|\d{1,9}[.)]) +(?=\S)/;
 const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const FENCE_LINE = /^(`{3,}|~{3,})(.*)$/;
 // A quoted line, after any spaces and list items' markers, holding ``` or ~~~ anywhere. Whether it
-// opens a fence is not worked out: the audit skill writes no such line, so each is refused.
+// opens a fence is not worked out: the audit skill writes no such line, so each is refused, inside
+// a fence or out.
 const QUOTED_FENCE_MARKS = /^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*>.*(?:```|~~~)/;
 
 // A saved report's patches are replayed against the eval fixtures, so each line a patch removes
@@ -83,10 +84,10 @@ function patchErrors(file, text, fixtureLines) {
   let fence = null;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    if (QUOTED_FENCE_MARKS.test(line)) return layoutError(i, "a quoted line holding ``` or ~~~");
     if (fence === null) {
       const lead = line.match(/^[ \t]*/)[0];
       const open = line.slice(lead.length).match(FENCE_LINE);
-      if (QUOTED_FENCE_MARKS.test(line)) return layoutError(i, "a quoted line holding ``` or ~~~");
       if (line.trim() && !open) {
         closeItems(lead.length);
         const marker = !THEMATIC_BREAK.test(line) && line.match(LIST_MARKER);

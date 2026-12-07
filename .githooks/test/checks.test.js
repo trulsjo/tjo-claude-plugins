@@ -163,6 +163,16 @@ test("a deep list in a quote, with no fence, is read without backtracking", () =
   assert.ok(Date.now() - start < 500, `took ${Date.now() - start} ms`);
 });
 
+for (const [where, text, line] of [
+  ["alone", "> ```x\n", 1],
+  ["inside a text fence", "```text\n> ```x\n```\n", 2],
+]) {
+  test(`a quoted line holding a fence mark ${where} is refused, naming the line`, () => {
+    const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
+    assert.deepStrictEqual(errors.map((e) => e.split("; a saved report")[0]), [`${R}:${line}: a quoted line holding \`\`\` or ~~~`]);
+  });
+}
+
 test("a list item whose text holds a > before a run of tildes is read as text", () => {
   const text = "- a > ~~~diff\n";
   assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
