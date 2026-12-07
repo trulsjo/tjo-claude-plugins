@@ -61,37 +61,39 @@ test("a saved report whose patch removes a line no fixture holds is refused, nam
   assert.match(errors[0], /scratch\/report\.md:5: .*no fixture.*pct \/ 1000/);
 });
 
-test("a removal line written without its fence's indent is still checked, outside a list", () => {
-  const text = "# Report\n\nText.\n\n  ```diff\n-const d = pct / 1000;\n  +const fraction = pct / 100;\n  ```\n";
+// A report's fences are read only in the layouts the audit skill writes: at the line's start, or
+// indented with spaces to exactly where its list item's text starts.
+test("each fence layout the audit skill writes is read", () => {
+  const bad = "-const d = pct / 1000;";
+  const text = [
+    "```diff", bad, "```", "",
+    "- item:", "", "  ```diff", "  " + bad, "  ```", "",
+    "1. step:", "   more of the step", "", "   ```diff", "   " + bad, "   ```", "",
+    "- a", "  - b", "", "    ````diff", "    " + bad, "", "    ````", "",
+    "* * *", "", "~~~diff", bad, "~~~", "",
+  ].join("\n");
   const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
-  assert.strictEqual(errors.length, 1, errors.join("\n"));
-  assert.match(errors[0], /report\.md:6: the patch removes .*pct \/ 1000/);
+  assert.deepStrictEqual(errors.map((e) => e.split(": the")[0]), [2, 8, 15, 22, 29].map((n) => `${R}:${n}`));
 });
 
-// GitHub ends a list item, and any fence open in it, at a non-blank line indented less than the
-// item's content (gh api markdown, 2026-12-07).
-test("a fence left open in a list item ends with the item, so a later diff fence is checked", () => {
-  for (const marker of ["-", "1."]) {
-    const pad = " ".repeat(marker.length + 1);
-    const text = `${marker} item:\n\n${pad}\`\`\`ts\n${pad}const x = 1;\n\nAfter the list.\n\n\`\`\`diff\n-not a fixture line\n\`\`\`\n`;
+for (const [what, text, line, why] of [
+  ["a top-level fence indented", "Text.\n\n  ```diff\n-const d = pct / 1000;\n  ```\n", 3, "a fence at another indent"],
+  ["a fence indented with a tab under a list item", "- refactor:\n\t```diff\n\t-const d = pct / 1000;\n\t```\n", 2, "a fence at another indent"],
+  ["a fence indented past its list item's text", "- refactor:\n\n    ```diff\n    -x\n    ```\n", 3, "a fence at another indent"],
+  ["a fence after a thematic break, indented as if in an item", "- - -\n\n  ```diff\n-not a fixture line\n  ```\n", 3, "a fence at another indent"],
+  ["an unindented removal in a list item's fence", report("-const d = pct / 1000;\n  +x\n"), 5, "a line indented less than its fence"],
+  ["a fence left open in a list item", "- item:\n\n  ```ts\n  const x = 1;\n\nAfter the list.\n\n```diff\n-gone\n```\n", 6, "a line indented less than its fence"],
+  ["a list item's fence ended by a less-indented line, then a root diff", "- a\n\n  ```diff\n-gone line\n  ```\n\n```diff\n-gone line\n```\n", 4, "a line indented less than its fence"],
+  ["a diff fence inside another fence", "````text\n~~~diff\n-x\n~~~\n````\n", 2, "a fence inside another fence, or a closing line at another indent"],
+  ["a backtick line inside a tilde fence", "~~~diff\n-x\n```\n~~~\n", 3, "a fence inside another fence, or a closing line at another indent"],
+  ["a closing line at another indent", "- a\n\n  ```diff\n  -x\n   ```\n", 5, "a fence inside another fence, or a closing line at another indent"],
+  ["a fence that never closes", "```diff\n-const d = pct / 100;\n", 1, "a fence that never closes"],
+]) {
+  test(`${what} is refused, naming the line, and its patches are not read`, () => {
     const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
-    assert.deepStrictEqual(errors.map((e) => e.split(": the")[0]), [`${R}:9`], marker);
-  }
-});
-
-test("in a list item, a line indented less than the item ends its diff fence and is no patch line", () => {
-  const text = report("-const d = pct / 1000;\n  +const fraction = pct / 100;\n");
-  assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
-});
-
-test("a tilde-fenced patch is checked, and a backtick line does not close it", () => {
-  const text = "~~~diff\n-const d = pct / 100;\n```\n-const d = pct / 1000;\n~~~\n```diff\n-x\n";
-  const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
-  assert.deepStrictEqual(
-    errors.map((e) => e.split(": the")[0]),
-    [`${R}:4`, `${R}:7`],
-  );
-});
+    assert.deepStrictEqual(errors.map((e) => e.split("; a saved report")[0]), [`${R}:${line}: ${why}`]);
+  });
+}
 
 for (const [what, files] of [
   ["changing a fixture", { [F]: "const d = pct / 10;\n" }],
@@ -110,18 +112,6 @@ test("a fixture change that keeps every patched line passes, and reads no other 
   const other = "plugins/q/evals/case-a/scratch/report.md";
   const files = { [R]: text, [other]: report("  -nowhere\n"), [F]: fixture + "// more\n" };
   assert.deepStrictEqual(checkCommit(repo(files, [F])).errors, []);
-});
-
-test("a tab-indented fence, as under a list item, is checked", () => {
-  const text = "- refactor:\n\t```diff\n\t-const d = pct / 100;\n\t-const d = pct / 1000;\n\t```\n";
-  const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
-  assert.deepStrictEqual(errors.map((e) => e.split(": the")[0]), [`${R}:4`]);
-});
-
-test("a diff fence shown inside another fence is an example, not a patch", () => {
-  const text = "````text\n~~~diff\n-not a fixture line\n~~~\n```diff\n-nor this\n```\n````\n```diff\n-but this is\n```\n";
-  const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
-  assert.deepStrictEqual(errors.map((e) => e.split(": the")[0]), [`${R}:10`]);
 });
 
 test("a context line no fixture holds is refused", () => {
