@@ -114,6 +114,8 @@ for (const [what, text, line, why] of [
   ["a header's +++ line short of its fence's indent", "- a\n\n  ```diff\n  --- a/file\nxx+++ b/file\n  ```\n", 5, "a line indented less than its fence"],
   ["a fence in a blockquote", "> ```diff\n> -not a fixture line\n> ```\n", 1, "a fence in a blockquote"],
   ["a fence in a nested blockquote in a list item", "- a\n\n  > > ~~~diff\n  > > -x\n  > > ~~~\n", 3, "a fence in a blockquote"],
+  ["a fence in a list item in a blockquote", "> - ```diff\n>   -not a fixture line\n>   ```\n", 1, "a fence in a blockquote"],
+  ["a fence in a sub-list in a blockquote", "Text.\n\n> 1. * ~~~diff\n>      -x\n>      ~~~\n", 3, "a fence in a blockquote"],
 ]) {
   test(`${what} is refused, naming the line, and its patches are not read`, () => {
     const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
@@ -121,8 +123,13 @@ for (const [what, text, line, why] of [
   });
 }
 
+test("a quoted line whose dash is no list marker, before a run of backticks, is read as text", () => {
+  const text = "> -note: ```diff tags a fence\n";
+  assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
+});
+
 for (const [what, files] of [
-  ["changing a fixture", { [F]: "const d = pct / 10;\n" }],
+  ["changing a fixture",{ [F]: "const d = pct / 10;\n" }],
   ["deleting a fixture", {}],
 ]) {
   test(`${what} rechecks the saved reports whose patches it held`, () => {
