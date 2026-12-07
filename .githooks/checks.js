@@ -26,7 +26,7 @@ const LEAKS = [
   [/"(accountUuid|organizationUuid|emailAddress|oauthAccount|userID)"\s*:/, "an account detail"],
   // example.com and its kin are reserved for examples (RFC 2606), so fixtures use them.
   [
-    /[\w.+-]+@(?!(?:[\w-]+\.)*example\.(?:com|org|net)\b)[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|ai|app|me|no|se|dk|fi|de|uk|eu|edu|gov)\b/,
+    /[\w.+-]+@(?!(?:[\w-]+\.)*example\.(?:com|org|net)(?![\w-]|\.[\w-]))[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|ai|app|me|no|se|dk|fi|de|uk|eu|edu|gov)\b/i,
     "an email address",
   ],
 ];
@@ -201,8 +201,9 @@ function loadedSkill(history) {
     }
     const texts = typeof content === "string" ? [content] : (content || []).map((b) => b?.text).filter(Boolean);
     for (const t of texts) {
-      const m = t.match(SKILL_LOAD);
-      if (m) return { skill: m[1], text: t.slice(m.index + m[0].length).replace(/\r/g, "") };
+      const lf = t.replace(/\r/g, "");
+      const m = lf.match(SKILL_LOAD);
+      if (m) return { skill: m[1], text: lf.slice(m.index + m[0].length) };
     }
   }
   return null;
