@@ -36,3 +36,5 @@ It needs bash, node and git; `claude` too for plugin validation, which is skippe
 | Stale recordings | a `SKILL.md` or a `history.jsonl` | never fails: warns for each recording whose embedded skill text differs from the current `SKILL.md`, or whose skill is gone, since re-recording costs a paid run in WSL2 |
 
 `node .githooks/checks.js --all` runs every check over the whole index. Tests: `node --test ".githooks/test/*.test.js"`.
+
+The checks' own code has dev tools (`npm ci` installs them): `npm run lint` (eslint with eslint-plugin-regexp, which flags a pattern that can backtrack exponentially), `npm run format` or `npm run format:check` (prettier), and `npm test`. The Checks workflow runs the lint, the format check, the tests and `--all` on each pull request and each push to `main`.
