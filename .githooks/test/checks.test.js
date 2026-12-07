@@ -206,6 +206,15 @@ test("removing a plugin the marketplace still lists is refused, with or without 
   assert.deepStrictEqual(checkCommit(repo({ [MP]: listing }, [PJ, SK], noClaude)).errors, [message]);
 });
 
+test("a failed read of the marketplace is not taken as an empty listing", () => {
+  const r = repo({ [MP]: JSON.stringify({ plugins: [{ name: "p", source: "./plugins/p" }] }) }, [PJ, SK]);
+  r.read = (p) => {
+    if (p === MP) throw new Error("git cat-file --batch: .claude-plugin/marketplace.json read as \"x missing\"");
+    return undefined;
+  };
+  assert.throws(() => checkCommit(r), /marketplace\.json read as/);
+});
+
 test("removing a plugin along with its marketplace entry passes", () => {
   const listing = JSON.stringify({ plugins: [{ name: "q", source: "./plugins/q" }, { name: "pp", source: "./plugins/pp" }] });
   assert.deepStrictEqual(checkCommit(repo({ [MP]: listing }, [PJ, SK, MP])).errors, []);

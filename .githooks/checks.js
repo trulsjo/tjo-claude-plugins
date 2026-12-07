@@ -281,9 +281,11 @@ function validation(repo) {
   const errors = [];
   // `claude plugin validate .` passes a marketplace listing a local plugin folder that is gone.
   if (removed.size) {
+    // A read that fails throws, refusing the commit; a manifest that is not JSON is left to validate.
+    const text = repo.read(MARKETPLACE) || "{}";
     let listed = [];
     try {
-      listed = JSON.parse(repo.read(MARKETPLACE) || "{}").plugins || [];
+      listed = JSON.parse(text).plugins || [];
     } catch {}
     for (const { source } of listed) {
       const folder = typeof source === "string" && source.replace(/^\.\//, "").replace(/\/$/, "");
