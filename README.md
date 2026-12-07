@@ -33,6 +33,6 @@ It needs bash, node and git; `claude` too for plugin validation, which is skippe
 | Shell syntax | a `.sh` file | `bash -n` |
 | Eval case table | a plugin's `README.md` or an eval `case.yaml` | an eval case with no row in the README's `\| Case \| Checks \|` table, or a row naming no case; a row ending in `*` stands for every case it starts |
 | Adopted rubric | `plugins/comment-hygiene/rubric.md` or `docs/agents/comment-standards.md` | the adopted doc no longer holding the rubric verbatim between its version stamp and `## Local rules`, or having no `## Local rules` line: bump the plugin's version in its `plugin.json`, re-run `adopt-comment-standard`, which rewrites the doc only for a newer version, and stage the three files |
-| Stale recordings | a `SKILL.md` or a `history.jsonl` | never fails: warns for each recording whose embedded skill text differs from the current `SKILL.md`, since re-recording costs a paid run in WSL2 |
+| Stale recordings | a `SKILL.md` or a `history.jsonl` | never fails: warns for each recording whose embedded skill text differs from the current `SKILL.md`, or whose skill is gone, since re-recording costs a paid run in WSL2 |
 
 `node .githooks/checks.js --all` runs every check over the whole index. Tests: `node --test ".githooks/test/*.test.js"`.

@@ -218,7 +218,11 @@ function staleWarnings(repo) {
     const loaded = loadedSkill(repo.read(h) || "");
     if (!loaded) continue;
     const skillMd = repo.read(`plugins/${pluginOf(h)}/skills/${loaded.skill}/SKILL.md`);
-    if (skillMd === undefined || embeds(loaded.text, skillBody(skillMd))) continue;
+    if (skillMd === undefined) {
+      warnings.push(`${h}: recorded with the ${loaded.skill} skill, which is gone; re-record or remove ${m[1]}`);
+      continue;
+    }
+    if (embeds(loaded.text, skillBody(skillMd))) continue;
     warnings.push(`${h}: recorded with an older ${loaded.skill} skill; re-record ${m[1]} before a paid run`);
   }
   return warnings;

@@ -264,6 +264,13 @@ test("a skill change that leaves a recording stale commits with a warning naming
   assert.deepStrictEqual(warnings, [`${H}: recorded with an older alpha skill; re-record case-a before a paid run`]);
 });
 
+test("deleting a skill warns for each recording that loads it, naming the case", () => {
+  const files = { [skillB]: skillFile("# beta"), [H]: history("alpha", "# alpha"), [H2]: history("beta", "# beta") };
+  const { errors, warnings } = checkCommit(repo(files, [skillA], quiet));
+  assert.deepStrictEqual(errors, []);
+  assert.deepStrictEqual(warnings, [`${H}: recorded with the alpha skill, which is gone; re-record or remove case-a`]);
+});
+
 test("a recording matching its skill, line endings aside, gives no warning", () => {
   const files = { [skillA]: skillFile("# alpha\n\nSame."), [H]: history("alpha", "# alpha\r\n\r\nSame.") };
   assert.deepStrictEqual(checkCommit(repo(files, [H], quiet)).warnings, []);
