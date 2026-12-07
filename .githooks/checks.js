@@ -22,7 +22,7 @@ const LEAKS = [
     new RegExp(
       String.raw`\/mnt\/[A-Za-z]\/[Uu][Ss][Ee][Rr][Ss]\/|` +
         PATH_START +
-        String.raw`\/(?:[A-Za-z]\/Users\/|[Cc]\/users\/[^/\s"\\]+\/)|[A-Za-z]:(\\\\|\\|\/)[Uu][Ss][Ee][Rr][Ss](\\\\|\\|\/)`,
+        String.raw`\/(?:[A-Za-z]\/Users\/|[Cc]\/users\/[^/\s"\\]+\/[^/\s"\\])|[A-Za-z]:(\\\\|\\|\/)[Uu][Ss][Ee][Rr][Ss](\\\\|\\|\/)`,
     ),
     "a user folder",
   ],

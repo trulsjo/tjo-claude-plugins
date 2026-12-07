@@ -440,7 +440,7 @@ test("example addresses in any case pass", () => {
 });
 
 test("a home or Users folder inside a project path is no leak", () => {
-  const text = '{"x":"app/home/index.ts sub-a/home/x docs/Users/guide.md ab/Users/x ~/home/x GET /v/users/42 GET /v/users/42/posts GET /c/users/42"}\n';
+  const text = '{"x":"app/home/index.ts sub-a/home/x docs/Users/guide.md ab/Users/x ~/home/x GET /v/users/42 GET /v/users/42/posts GET /c/users/42 GET /c/users/42/"}\n';
   assert.deepStrictEqual(checkCommit(repo({ [H]: text }, [H])).errors, []);
 });
 
