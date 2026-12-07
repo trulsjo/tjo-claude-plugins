@@ -11,9 +11,14 @@ const RECORDING = /^plugins\/[^/]+\/evals\/[^/]+\/(history\.jsonl|scratch\/.+)$/
 
 // What of the recording machine or account a recording must not hold. The recorder
 // (record-history.sh) rewrites the run's cwd to /tmp/comments-eval and its home to ~.
+// A path starts a word, follows a JSON-escaped newline or tab, or follows a flag such as -I.
+const PATH_START = String.raw`(?:^|[^\w~$}]|\\[nrt]|(?:^|[\s"'=])-[A-Za-z])`;
 const LEAKS = [
-  [/(^|[^\w~$}])\/(home|Users)\/[^/\s"\\]+/, "a home folder"],
-  [/\/mnt\/[a-z]\/Users\/|[A-Za-z]:(\\\\|\\|\/)Users(\\\\|\\|\/)/i, "a user folder"],
+  [new RegExp(PATH_START + String.raw`\/(home|Users)\/[^/\s"\\]+`), "a home folder"],
+  [
+    new RegExp(String.raw`\/mnt\/[a-z]\/Users\/|` + PATH_START + String.raw`\/[a-z]\/Users\/|[A-Za-z]:(\\\\|\\|\/)Users(\\\\|\\|\/)`, "i"),
+    "a user folder",
+  ],
   [/\/tmp\/(?!comments-eval(?![\w.-]))[\w.-]+/, "a /tmp/ name other than /tmp/comments-eval"],
   [/claude-\d+\//, "a claude-<uid> task folder"],
   [/"signature"\s*:|"type"\s*:\s*"(redacted_)?thinking"/, "a thinking block or its signature"],

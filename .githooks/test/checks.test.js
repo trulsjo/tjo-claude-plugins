@@ -325,6 +325,24 @@ test("a commit staging nothing the checks read does not list the index", () => {
   assert.strictEqual(listed, false);
 });
 
+for (const [what, line] of [
+  ["after a JSON-escaped newline", String.raw`{"out":"total 3\n/home/someone/proj"}`],
+  ["after a JSON-escaped tab", String.raw`{"out":"a\t/home/someone/proj"}`],
+  ["after a compiler flag", "cc -I/home/someone/inc x.c"],
+  ["in Git Bash's form", "cd /c/Users/someone/proj"],
+]) {
+  test(`a home folder ${what} is refused`, () => {
+    const { errors } = checkCommit(repo({ [H]: line + "\n" }, [H]));
+    assert.strictEqual(errors.length, 1, errors.join("\n"));
+    assert.match(errors[0], /history\.jsonl:1: holds a (home|user) folder/);
+  });
+}
+
+test("a home or Users folder inside a project path is no leak", () => {
+  const text = '{"x":"app/home/index.ts sub-a/home/x docs/Users/guide.md ab/Users/x ~/home/x"}\n';
+  assert.deepStrictEqual(checkCommit(repo({ [H]: text }, [H])).errors, []);
+});
+
 test("the recorder's own rewrites are not leaks", () => {
   const text =
     '{"cwd":"/tmp/comments-eval","x":"~/notes ${CLAUDE_PLUGIN_ROOT}/skills/a tasks/b.output",' +
