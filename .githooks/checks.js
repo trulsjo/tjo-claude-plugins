@@ -105,7 +105,9 @@ function patchErrors(file, text, fixtureLines) {
       continue;
     }
     if (!fence.diff) continue;
-    const next = (lines[i + 1] || "").slice(fence.indent);
+    // The +++ line of a header pair keeps the fence's indent too; one short of it is read as any line.
+    const nextLine = lines[i + 1] || "";
+    const next = nextLine.slice(0, fence.indent) === " ".repeat(fence.indent) ? nextLine.slice(fence.indent) : "";
     if (body.startsWith("--- ") && next.startsWith("+++ ")) {
       i++;
       continue;

@@ -63,6 +63,12 @@ test("a saved report whose patch removes a line no fixture holds is refused, nam
 
 // A report's fences are read only in the layouts the audit skill writes: at the line's start, or
 // indented with spaces to exactly where its list item's text starts.
+test("a file header pair at its fence's indent is skipped, and the patch after it read", () => {
+  const text = report("  --- a/shop/src/cart.ts\n  +++ b/shop/src/cart.ts\n  -const d = pct / 1000;\n");
+  const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
+  assert.deepStrictEqual(errors.map((e) => e.split(": the")[0]), [`${R}:7`]);
+});
+
 test("each fence layout the audit skill writes is read", () => {
   const bad = "-const d = pct / 1000;";
   const text = [
@@ -88,6 +94,7 @@ for (const [what, text, line, why] of [
   ["a backtick line inside a tilde fence", "~~~diff\n-x\n```\n~~~\n", 3, "a fence inside another fence, or a closing line at another indent"],
   ["a closing line at another indent", "- a\n\n  ```diff\n  -x\n   ```\n", 5, "a fence inside another fence, or a closing line at another indent"],
   ["a fence that never closes", "```diff\n-const d = pct / 100;\n", 1, "a fence that never closes"],
+  ["a header's +++ line short of its fence's indent", "- a\n\n  ```diff\n  --- a/file\nxx+++ b/file\n  ```\n", 5, "a line indented less than its fence"],
   ["a fence in a blockquote", "> ```diff\n> -not a fixture line\n> ```\n", 1, "a fence in a blockquote"],
   ["a fence in a nested blockquote in a list item", "- a\n\n  > > ~~~diff\n  > > -x\n  > > ~~~\n", 3, "a fence in a blockquote"],
 ]) {
