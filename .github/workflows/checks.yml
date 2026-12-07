@@ -1,0 +1,27 @@
+# Runs the pre-commit checks' lint, format check and tests, and the checks themselves over the
+# whole index, on each pull request and each push to main. Without claude on the runner's PATH,
+# plugin validation is skipped, as the hook does locally where claude is missing.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: node .githooks/checks.js --all
