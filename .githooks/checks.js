@@ -53,7 +53,7 @@ function leakErrors(file, text) {
 
 const FENCE_LAYOUT =
   "a saved report opens each fence at the line's start, or indented with spaces to its list item's text, " +
-  "keeps every line of it at that indent, closes it there, and puts no fence inside another";
+  "keeps every line of it at that indent, closes it there, and puts no fence inside another or in a blockquote";
 
 // A list item's marker and the spaces after it: the item's text starts where the match ends.
 const LIST_MARKER = /^ *(?:[-*+]|\d{1,9}[.)]) +(?=\S)/;
@@ -79,6 +79,7 @@ function patchErrors(file, text, fixtureLines) {
     if (fence === null) {
       const lead = line.match(/^[ \t]*/)[0];
       const open = line.slice(lead.length).match(FENCE_LINE);
+      if (/^[ \t]*(?:>[ \t]*)+(`{3,}|~{3,})/.test(line)) return layoutError(i, "a fence in a blockquote");
       if (line.trim() && !open) {
         const marker = !THEMATIC_BREAK.test(line) && line.match(LIST_MARKER);
         if (marker) item = marker[0].length;
