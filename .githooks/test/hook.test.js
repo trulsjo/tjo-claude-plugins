@@ -81,6 +81,17 @@ test("the staged copy of a shell script is checked, not the working tree's", () 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test("a submodule entry sorting before a staged script does not hide the script from its check", () => {
+  const { dir, git } = freshRepo();
+  git("update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},a-sub`);
+  write(dir, { "scripts/run.sh": "if true; then\n" });
+  git("add", "scripts/run.sh");
+  const r = spawnSync("git", ["commit", "-q", "-m", "x"], { cwd: dir, encoding: "utf8" });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.strictEqual(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /scripts\/run\.sh: line \d+: syntax error/);
+});
+
 test("a new eval case with no row in the case table is refused", () => {
   const r = commit({ "plugins/comment-hygiene/evals/audit-two/case.yaml": "name: audit-two\n" });
   assert.strictEqual(r.status, 1, r.output);
