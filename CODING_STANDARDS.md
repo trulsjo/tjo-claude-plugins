@@ -16,3 +16,8 @@ Rules a code review applies to a change.
   Markdown, YAML) belongs where the check needs it to recognise a layout the writer writes; one
   that tells apart layouts it never writes (tab columns, indented code, nesting order) is a
   finding, and its fix refuses those lines instead.
+- **Evidence for the pre-commit checks.** A claim about what the checks in `.githooks/` do, in a
+  commit body or PR body, is shown by a test in `.githooks/test/`, which `npm test` and CI run, and
+  the body cites the test and its red and green runs. A script outside the repository counts as
+  evidence only for what no test can reach, as a past revision's output or another tool's version,
+  and the body gives its whole text.
