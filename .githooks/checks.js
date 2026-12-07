@@ -85,7 +85,8 @@ function patchErrors(file, text, fixtureLines) {
     if (fence === null) {
       const lead = line.match(/^[ \t]*/)[0];
       const open = line.slice(lead.length).match(FENCE_LINE);
-      if (QUOTED_FENCE.test(line)) return layoutError(i, "a fence in a blockquote");
+      const quoted = line.match(QUOTED_FENCE);
+      if (quoted && !(quoted[1][0] === "`" && quoted[2].includes("`"))) return layoutError(i, "a fence in a blockquote");
       if (line.trim() && !open) {
         closeItems(lead.length);
         const marker = !THEMATIC_BREAK.test(line) && line.match(LIST_MARKER);
