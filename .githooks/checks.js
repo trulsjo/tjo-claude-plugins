@@ -53,42 +53,16 @@ function leakErrors(file, text) {
 
 const FENCE_LAYOUT =
   "a saved report opens each fence at the line's start, or indented with spaces to its list item's text, " +
-  "keeps every line of it at that indent, closes it there, and puts no fence inside another or in a blockquote";
+  "keeps every line of it at that indent, closes it there, puts no fence inside another, and holds no ``` or ~~~ in a quoted line";
 
 // A list item's marker and the spaces after it: the item's text starts where the match ends.
 const LIST_MARKER = /^ *(?:[-*+]|\d{1,9}[.)]) +(?=\S)/;
 // A line of three or more -, * or _ is a thematic break, never a list item (GFM).
 const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const FENCE_LINE = /^(`{3,}|~{3,})(.*)$/;
-// A list item's marker, followed by a space or tab.
-const QUOTE_LIST_MARKER = /^([-*+]|\d{1,9}[.)])(?=[ \t])/;
-
-// A fence opened in a blockquote, after quote marks and list items' markers in any order, as a
-// FENCE_LINE match, or null. Each prefix is read once, never retried, so a deep one stays fast.
-// Five or more columns after a quote mark or a list marker start indented code, which holds no
-// fence (GFM): a quote mark's optional space and a list marker's own space, then four more. So do
-// four or more columns of leading indent past itemText, the innermost open list item's text.
-function quotedFence(line, itemText) {
-  let pos = 0;
-  let col = 0;
-  let quoted = false;
-  // Steps past spaces and tabs, a tab reaching the next multiple of four columns; returns the
-  // columns passed.
-  const skipBlanks = () => {
-    const from = col;
-    for (; line[pos] === " " || line[pos] === "\t"; pos++) col = line[pos] === "\t" ? col + 4 - (col % 4) : col + 1;
-    return col - from;
-  };
-  if (skipBlanks() - itemText >= 4) return null;
-  for (;;) {
-    const marker = line[pos] === ">" ? ">" : (line.slice(pos).match(QUOTE_LIST_MARKER) || [])[1];
-    if (!marker) return quoted ? line.slice(pos).match(FENCE_LINE) : null;
-    if (marker === ">") quoted = true;
-    pos += marker.length;
-    col += marker.length;
-    if (skipBlanks() >= 5) return null;
-  }
-}
+// A quoted line, after any spaces and list items' markers, holding ``` or ~~~ anywhere. Whether it
+// opens a fence is not worked out: the audit skill writes no such line, so each is refused.
+const QUOTED_FENCE_MARKS = /^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*>.*(?:```|~~~)/;
 
 // A saved report's patches are replayed against the eval fixtures, so each line a patch removes
 // or keeps must be a line of one of its plugin's fixtures. A `--- ` line is a file header only
@@ -112,15 +86,15 @@ function patchErrors(file, text, fixtureLines) {
     if (fence === null) {
       const lead = line.match(/^[ \t]*/)[0];
       const open = line.slice(lead.length).match(FENCE_LINE);
-      if (line.trim()) closeItems(lead.length);
-      const quoted = quotedFence(line, items.length ? items[items.length - 1] : 0);
-      if (quoted && !(quoted[1][0] === "`" && quoted[2].includes("`"))) return layoutError(i, "a fence in a blockquote");
+      if (QUOTED_FENCE_MARKS.test(line)) return layoutError(i, "a quoted line holding ``` or ~~~");
       if (line.trim() && !open) {
+        closeItems(lead.length);
         const marker = !THEMATIC_BREAK.test(line) && line.match(LIST_MARKER);
         if (marker) items.push(marker[0].length);
         continue;
       }
       if (!open) continue;
+      closeItems(lead.length);
       const itemText = items.length ? items[items.length - 1] : 0;
       if (lead.length > 0 && (lead.includes("\t") || lead.length !== itemText)) return layoutError(i, "a fence at another indent");
       if (open[1][0] === "`" && open[2].includes("`")) continue;
