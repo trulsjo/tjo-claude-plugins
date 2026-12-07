@@ -137,6 +137,18 @@ test("a staged SKILL.md validates its plugin only", () => {
   assert.deepStrictEqual(r.started, ["claude plugin validate plugins/p"]);
 });
 
+test("removing a plugin validates the marketplace, not the plugin's folder", () => {
+  const r = repo({ [MP]: "{}" }, [PJ, SK]);
+  assert.deepStrictEqual(checkCommit(r).errors, []);
+  assert.deepStrictEqual(r.started, ["claude plugin validate ."]);
+});
+
+test("deleting a plugin's manifest while its skills stay validates the plugin", () => {
+  const r = repo({ [MP]: "{}", [SK]: manifests[SK] }, [PJ]);
+  checkCommit(r);
+  assert.deepStrictEqual(r.started, ["claude plugin validate plugins/p"]);
+});
+
 test("a staged marketplace manifest validates the marketplace", () => {
   const r = repo(manifests, [MP]);
   checkCommit(r);

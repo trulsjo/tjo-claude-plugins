@@ -237,13 +237,14 @@ function staleWarnings(repo) {
 }
 
 // Validates the marketplace when its manifest is staged, and a plugin when its manifest or a
-// SKILL.md is: each target takes 1.5 to 2 s.
+// SKILL.md is: each target takes 1.5 to 2 s. A plugin the commit removes, leaving nothing of its
+// folder in the index, is checked through the marketplace that lists it.
 function validation(repo) {
   const targets = new Set();
   for (const p of repo.staged) {
     if (p.startsWith(".claude-plugin/")) targets.add(".");
     const m = p.match(/^(plugins\/[^/]+)\/(\.claude-plugin\/|(.+\/)?SKILL\.md$)/);
-    if (m) targets.add(m[1]);
+    if (m) targets.add(repo.paths.some((q) => q.startsWith(`${m[1]}/`)) ? m[1] : ".");
   }
   const errors = [];
   for (const target of targets) {
