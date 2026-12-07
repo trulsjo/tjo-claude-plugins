@@ -88,6 +88,8 @@ for (const [what, text, line, why] of [
   ["a backtick line inside a tilde fence", "~~~diff\n-x\n```\n~~~\n", 3, "a fence inside another fence, or a closing line at another indent"],
   ["a closing line at another indent", "- a\n\n  ```diff\n  -x\n   ```\n", 5, "a fence inside another fence, or a closing line at another indent"],
   ["a fence that never closes", "```diff\n-const d = pct / 100;\n", 1, "a fence that never closes"],
+  ["a fence in a blockquote", "> ```diff\n> -not a fixture line\n> ```\n", 1, "a fence in a blockquote"],
+  ["a fence in a nested blockquote in a list item", "- a\n\n  > > ~~~diff\n  > > -x\n  > > ~~~\n", 3, "a fence in a blockquote"],
 ]) {
   test(`${what} is refused, naming the line, and its patches are not read`, () => {
     const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
