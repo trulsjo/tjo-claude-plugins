@@ -305,6 +305,12 @@ test("deleting a skill warns for each recording that loads it, naming the case",
   assert.deepStrictEqual(warnings, [`${H}: recorded with the alpha skill, which is gone; re-record or remove case-a`]);
 });
 
+test("a recording whose skill text follows its Base directory line with CRLF is still read", () => {
+  const files = { [skillA]: skillFile("# alpha\n\nNew text."), [H]: history("alpha", "# alpha").replace(/\\n\\n# alpha/, "\\r\\n\\r\\n# alpha") };
+  assert.ok(files[H].includes("alpha\\r\\n\\r\\n# alpha"));
+  assert.strictEqual(checkCommit(repo(files, [skillA], quiet)).warnings.length, 1);
+});
+
 test("a recording matching its skill, line endings aside, gives no warning", () => {
   const files = { [skillA]: skillFile("# alpha\n\nSame."), [H]: history("alpha", "# alpha\r\n\r\nSame.") };
   assert.deepStrictEqual(checkCommit(repo(files, [H], quiet)).warnings, []);
@@ -357,6 +363,19 @@ for (const [what, line] of [
     assert.match(errors[0], /history\.jsonl:1: holds a (home|user) folder/);
   });
 }
+
+for (const address of ["Someone@Gmail.com", "a@example.com.evil.org"]) {
+  test(`the email address ${address} is refused`, () => {
+    const { errors } = checkCommit(repo({ [H]: `{"x":"${address}"}\n` }, [H]));
+    assert.strictEqual(errors.length, 1, errors.join("\n"));
+    assert.match(errors[0], /holds an email address/);
+  });
+}
+
+test("example addresses in any case pass", () => {
+  const text = '{"x":"a@EXAMPLE.COM b@mail.Example.org c@example.net."}\n';
+  assert.deepStrictEqual(checkCommit(repo({ [H]: text }, [H])).errors, []);
+});
 
 test("a home or Users folder inside a project path is no leak", () => {
   const text = '{"x":"app/home/index.ts sub-a/home/x docs/Users/guide.md ab/Users/x ~/home/x"}\n';
