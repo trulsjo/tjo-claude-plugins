@@ -18,7 +18,7 @@ Rules a code review applies to a change.
   finding, and its fix refuses those lines instead.
 - **Evidence for the pre-commit checks.** A claim about what the checks in `.githooks/` do, in a
   commit body or PR body, is shown by a test in `.githooks/test/`, which `npm test` and CI run, and
-  the body cites the test and its red and green runs. A test asserts how the present tree behaves:
-  a claim that a change leaves behaviour as it was is a test committed before the change, green on
-  both sides of it. A script outside the repository counts as evidence only where its run needs
+  the body cites the test and its runs: red with the change reverted, green with it. A test asserts
+  how the present tree behaves: a claim that a change leaves behaviour as it was is a test committed
+  before the change, green on both sides of it, and red under a breakage the body names. A script outside the repository counts as evidence only where its run needs
   another revision's files, and the body gives its whole text.
