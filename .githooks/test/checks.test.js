@@ -123,6 +123,18 @@ for (const [what, text, line, why] of [
   });
 }
 
+test("a quoted inline code span of three backticks is no fence, and a quoted fence after it is refused", () => {
+  const text = "> run ```x``` here\n> ```x```\n> - ```y```\n\n> ```diff\n> -x\n> ```\n";
+  const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
+  assert.deepStrictEqual(errors.map((e) => e.split("; a saved report")[0]), [`${R}:5: a fence in a blockquote`]);
+});
+
+test("a quoted tilde fence whose info string holds a backtick is still refused", () => {
+  const text = "> ~~~x`y\n> -x\n> ~~~\n";
+  const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
+  assert.deepStrictEqual(errors.map((e) => e.split("; a saved report")[0]), [`${R}:1: a fence in a blockquote`]);
+});
+
 test("a quoted line whose dash is no list marker, before a run of backticks, is read as text", () => {
   const text = "> -note: ```diff tags a fence\n";
   assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
