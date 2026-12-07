@@ -7,7 +7,7 @@
 //         read(path): the staged content, or undefined; run(cmd, args, input): a started
 //         program's { status, stdout, stderr }, or { error } when it cannot start }
 
-const RECORDING = /^plugins\/[^/]+\/evals\/[^/]+\/(history\.jsonl|scratch\/.+)$/;
+const RECORDING = /^plugins\/[^/]+\/evals\/[^/]+\/(?:history\.jsonl|scratch\/.+)$/;
 
 // What of the recording machine or account a recording must not hold. The recorder
 // (record-history.sh) rewrites the run's cwd to /tmp/comments-eval and its home to ~.
@@ -59,7 +59,7 @@ const FENCE_LAYOUT =
 const LIST_MARKER = /^ *(?:[-*+]|\d{1,9}[.)]) +(?=\S)/;
 // A line of three or more -, * or _ is a thematic break, never a list item (GFM).
 const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
-const FENCE_LINE = /^(`{3,}|~{3,})(.*)$/;
+const FENCE_LINE = /^(`{3,}(?!`)|~{3,}(?!~))(.*)$/;
 // A quoted line, after any spaces and list items' markers, holding ``` or ~~~ anywhere. Whether it
 // opens a fence is not worked out: the audit skill writes no such line, so each is refused, inside
 // a fence or out.
@@ -186,7 +186,7 @@ function caseTableNames(readme) {
 // every row names a case; a row ending in * stands for each case it starts.
 function caseTableErrors(repo) {
   const plugins = new Set(
-    repo.staged.filter((p) => /^plugins\/[^/]+\/(README\.md|evals\/[^/]+\/case\.yaml)$/.test(p)).map(pluginOf),
+    repo.staged.filter((p) => /^plugins\/[^/]+\/(?:README\.md|evals\/[^/]+\/case\.yaml)$/.test(p)).map(pluginOf),
   );
   const errors = [];
   for (const plugin of plugins) {
@@ -260,7 +260,7 @@ function loadedSkill(history) {
 const skillBody = (skillMd) => skillMd.replace(/^---\n[\s\S]*?\n---\n/, "").trim();
 
 // A turn embeds the skill's whole body, followed only by blank lines and the skill's arguments.
-const embeds = (text, body) => text.startsWith(body) && /^\s*(ARGUMENTS: [\s\S]*)?$/.test(text.slice(body.length));
+const embeds = (text, body) => text.startsWith(body) && /^\s*(?:ARGUMENTS: [\s\S]*)?$/.test(text.slice(body.length));
 
 // A recording replays its turn with the skill text it was recorded with. Re-recording costs a
 // paid run in WSL2, so a stale one warns rather than holding back a skill fix.
@@ -303,12 +303,14 @@ function validation(repo) {
   const errors = [];
   // `claude plugin validate .` passes a marketplace listing a local plugin folder that is gone.
   if (removed.size) {
-    // A read that fails throws, refusing the commit; a manifest that is not JSON is left to validate.
+    // A read that fails throws, refusing the commit.
     const text = repo.read(MARKETPLACE) || "{}";
     let listed = [];
     try {
       listed = JSON.parse(text).plugins || [];
-    } catch {}
+    } catch {
+      // A manifest that is not JSON is left to validate.
+    }
     for (const { source } of listed) {
       const folder = typeof source === "string" && source.replace(/^\.\//, "").replace(/\/$/, "");
       if (removed.has(folder)) errors.push(`${MARKETPLACE} still lists ${folder}, which this commit removes`);
@@ -400,7 +402,7 @@ function indexRepo(all) {
   const read = (p) => {
     if (!blobs) {
       blobs = new Map();
-      const files = indexEntries().filter((e) => e.stage === "0" && /^100(644|755)$/.test(e.mode));
+      const files = indexEntries().filter((e) => e.stage === "0" && /^100(?:644|755)$/.test(e.mode));
       const r = run("git", ["cat-file", "--batch"], files.map((e) => `${e.oid}\n`).join(""));
       if (r.error || r.status !== 0) throw new Error(`git cat-file --batch: ${r.error || r.stderr}`);
       let at = 0;
