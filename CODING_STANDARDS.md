@@ -24,4 +24,4 @@ Rules a code review applies to a change.
   it, and red under a breakage the body names. What a development tool makes of the checks' source
   (a lint count, a formatter's output) is a figure, under "Figures". A script outside the repository
   counts as evidence only where its run needs another revision's files, and the body gives its
-  whole text.
+  whole text, its command, the commit it ran at and how to get each input it reads.
