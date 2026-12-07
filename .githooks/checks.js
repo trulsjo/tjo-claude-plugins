@@ -51,53 +51,61 @@ function leakErrors(file, text) {
   return errors;
 }
 
+const FENCE_LAYOUT =
+  "a saved report opens each fence at the line's start, or indented with spaces to its list item's text, " +
+  "keeps every line of it at that indent, closes it there, and puts no fence inside another";
+
+// A list item's marker and the spaces after it: the item's text starts where the match ends.
+const LIST_MARKER = /^ *(?:[-*+]|\d{1,9}[.)]) +(?=\S)/;
+// A line of three or more -, * or _ is a thematic break, never a list item (GFM).
+const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+const FENCE_LINE = /^(`{3,}|~{3,})(.*)$/;
+
 // A saved report's patches are replayed against the eval fixtures, so each line a patch removes
 // or keeps must be a line of one of its plugin's fixtures. A `--- ` line is a file header only
-// when a `+++ ` line follows it.
+// when a `+++ ` line follows it. Fences are read in the plain layouts the audit skill writes alone
+// (FENCE_LAYOUT); a report laid out otherwise is refused at its first such line, unread.
 function patchErrors(file, text, fixtureLines) {
   const errors = [];
   const lines = text.split("\n");
-  // The open fence of any language: its indent, the run of ` or ~ that opened it, and whether it
-  // is a diff. A diff fence inside another fence is an example, not a patch.
-  let fence = null;
-  // The column a list item's content starts at, while a line is in one; GitHub ends the item, and
-  // a fence open in it, at a non-blank line indented less.
+  const layoutError = (i, what) => [`${file}:${i + 1}: ${what}; ${FENCE_LAYOUT}`];
+  // The column the current list item's text starts at, or null outside a list.
   let item = null;
-  const indentOf = (line) => line.match(/^[ \t]*/)[0].length;
-  // A fenced line loses at most its fence's indent (spaces or tabs), as GitHub renders it.
-  const bodyAt = (i) => {
-    const line = lines[i] || "";
-    return line.slice(Math.min(indentOf(line), fence.indent.length));
-  };
+  // The open fence: the line it opened on, its indent, the run of ` or ~ that opened it, and
+  // whether it is a diff.
+  let fence = null;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (fence !== null && fence.item !== null && line.trim() && indentOf(line) < fence.item) fence = null;
     if (fence === null) {
-      if (line.trim()) {
-        const marker = line.match(/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+(?=\S)/);
+      const lead = line.match(/^[ \t]*/)[0];
+      const open = line.slice(lead.length).match(FENCE_LINE);
+      if (line.trim() && !open) {
+        const marker = !THEMATIC_BREAK.test(line) && line.match(LIST_MARKER);
         if (marker) item = marker[0].length;
-        else if (item !== null && indentOf(line) < item) item = null;
+        else if (lead.length === 0 || (item !== null && lead.length < item)) item = null;
+        continue;
       }
-      // A backtick fence's info string holds no backtick (GFM).
-      const open = line.match(/^([ \t]*)(?:(`{3,})([^`]*)|(~{3,})(.*))$/);
-      if (open) {
-        fence = {
-          indent: open[1],
-          marks: open[2] || open[4],
-          diff: (open[3] ?? open[5]).trim() === "diff",
-          item: item !== null && open[1].length >= item ? item : null,
-        };
-      }
+      if (!open) continue;
+      if (lead.length > 0 && (lead.includes("\t") || lead.length !== item)) return layoutError(i, "a fence at another indent");
+      if (open[1][0] === "`" && open[2].includes("`")) continue;
+      if (lead.length === 0) item = null;
+      fence = { line: i, indent: lead.length, marks: open[1], diff: open[2].trim() === "diff" };
       continue;
     }
-    const close = lines[i].match(/^[ \t]*(`{3,}|~{3,})\s*$/);
-    if (close && close[1][0] === fence.marks[0] && close[1].length >= fence.marks.length) {
+    if (line.trim() && line.slice(0, fence.indent) !== " ".repeat(fence.indent)) {
+      return layoutError(i, "a line indented less than its fence");
+    }
+    const body = line.slice(fence.indent);
+    const marks = body.trimStart().match(FENCE_LINE);
+    if (marks) {
+      const closes = body === body.trimStart() && marks[1][0] === fence.marks[0] && marks[1].length >= fence.marks.length && !marks[2].trim();
+      if (!closes) return layoutError(i, "a fence inside another fence, or a closing line at another indent");
       fence = null;
       continue;
     }
     if (!fence.diff) continue;
-    const body = bodyAt(i);
-    if (body.startsWith("--- ") && bodyAt(i + 1).startsWith("+++ ")) {
+    const next = (lines[i + 1] || "").slice(fence.indent);
+    if (body.startsWith("--- ") && next.startsWith("+++ ")) {
       i++;
       continue;
     }
@@ -107,6 +115,7 @@ function patchErrors(file, text, fixtureLines) {
       errors.push(`${file}:${i + 1}: the patch ${kind} a line no fixture holds: ${body.slice(1).trim()}`);
     }
   }
+  if (fence !== null) return layoutError(fence.line, "a fence that never closes");
   return errors;
 }
 
