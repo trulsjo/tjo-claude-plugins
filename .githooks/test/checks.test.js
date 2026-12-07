@@ -122,6 +122,25 @@ test("bash -n reads a staged script as staged, Windows line endings included", (
   assert.deepStrictEqual(inputs, ["echo hi\r\n"]);
 });
 
+test("bash's name is cut from its error however bash was started", () => {
+  const said = [
+    "/usr/bin/bash: line 2: syntax error: unexpected end of file",
+    "/bin/bash: line 2: x",
+    "bash: line 2: y",
+    "mybash: line 2: z",
+  ];
+  const errors = said.map((stderr) => {
+    const r = repo({ "a/bad.sh": "if true; then\n" }, ["a/bad.sh"], () => ({ status: 2, stdout: "", stderr }));
+    return checkCommit(r).errors[0];
+  });
+  assert.deepStrictEqual(errors, [
+    "a/bad.sh: line 2: syntax error: unexpected end of file",
+    "a/bad.sh: line 2: x",
+    "a/bad.sh: line 2: y",
+    "a/bad.sh: mybash: line 2: z",
+  ]);
+});
+
 test("a commit staging no shell script starts no bash", () => {
   const r = repo({ "a/bad.sh": "if true; then\n", "b.txt": "x" }, ["b.txt"]);
   assert.deepStrictEqual(checkCommit(r).errors, []);
