@@ -208,7 +208,17 @@ test("a rubric change without the re-adopted doc is refused, saying how to fix i
   const files = { [RU]: rubric.replace("how", "how or why"), [DOC]: adopted(rubric.replace(/\r/g, "")) };
   const { errors } = checkCommit(repo(files, [RU]));
   assert.strictEqual(errors.length, 1);
-  assert.match(errors[0], /comment-standards\.md.*rubric\.md[\s\S]*re-run adopt-comment-standard/i);
+  assert.deepStrictEqual(errors, [
+    `${DOC} no longer holds ${RU} verbatim.\n` +
+      '  Bump "version" in plugins/comment-hygiene/.claude-plugin/plugin.json, re-run adopt-comment-standard in this repo,\n' +
+      "  and stage the three files together: adopt rewrites the doc only when the plugin's version is newer than its stamp.",
+  ]);
+});
+
+test("an adopted doc with no Local rules heading is refused, even holding the rubric", () => {
+  const doc = adopted(rubric.replace(/\r/g, "")).replace(/## Local rules\n$/, "");
+  const { errors } = checkCommit(repo({ [RU]: rubric, [DOC]: doc }, [DOC]));
+  assert.deepStrictEqual(errors, [`${DOC} has no "## Local rules" line, under which adopt-comment-standard keeps this repo's own rules.`]);
 });
 
 test("a rubric change staged with the re-adopted doc passes", () => {
