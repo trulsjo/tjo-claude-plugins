@@ -87,17 +87,28 @@ function fixtureLines(repo, plugin) {
   return lines;
 }
 
+const isReport = (p) => RECORDING.test(p) && p.endsWith(".md") && p.includes("/scratch/");
+
+// A staged recording is read for leaks, and a saved report for its patch lines. A staged fixture
+// rechecks the patch lines of every saved report of its plugin.
 function recordingErrors(repo) {
   const errors = [];
   const fixtures = new Map();
+  const patchCheck = (file, text) => {
+    const plugin = pluginOf(file);
+    if (!fixtures.has(plugin)) fixtures.set(plugin, fixtureLines(repo, plugin));
+    errors.push(...patchErrors(file, text, fixtures.get(plugin)));
+  };
   for (const file of repo.staged.filter((p) => RECORDING.test(p))) {
     const text = repo.read(file);
     if (text === undefined) continue;
     errors.push(...leakErrors(file, text));
-    if (file.endsWith(".md") && file.includes("/scratch/")) {
-      const plugin = pluginOf(file);
-      if (!fixtures.has(plugin)) fixtures.set(plugin, fixtureLines(repo, plugin));
-      errors.push(...patchErrors(file, text, fixtures.get(plugin)));
+    if (isReport(file)) patchCheck(file, text);
+  }
+  const fixturePlugins = new Set(repo.staged.filter((p) => /^plugins\/[^/]+\/evals\/fixtures\//.test(p)).map(pluginOf));
+  if (fixturePlugins.size) {
+    for (const file of repo.paths.filter((p) => isReport(p) && fixturePlugins.has(pluginOf(p)) && !repo.staged.includes(p))) {
+      patchCheck(file, repo.read(file) || "");
     }
   }
   return errors;
