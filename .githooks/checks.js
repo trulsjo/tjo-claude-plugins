@@ -59,17 +59,34 @@ function patchErrors(file, text, fixtureLines) {
   // The open fence of any language: its indent, the run of ` or ~ that opened it, and whether it
   // is a diff. A diff fence inside another fence is an example, not a patch.
   let fence = null;
+  // The column a list item's content starts at, while a line is in one; GitHub ends the item, and
+  // a fence open in it, at a non-blank line indented less.
+  let item = null;
+  const indentOf = (line) => line.match(/^[ \t]*/)[0].length;
   // A fenced line loses at most its fence's indent (spaces or tabs), as GitHub renders it.
   const bodyAt = (i) => {
     const line = lines[i] || "";
-    const blank = line.match(/^[ \t]*/)[0].length;
-    return line.slice(Math.min(blank, fence.indent.length));
+    return line.slice(Math.min(indentOf(line), fence.indent.length));
   };
   for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (fence !== null && fence.item !== null && line.trim() && indentOf(line) < fence.item) fence = null;
     if (fence === null) {
+      if (line.trim()) {
+        const marker = line.match(/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+(?=\S)/);
+        if (marker) item = marker[0].length;
+        else if (item !== null && indentOf(line) < item) item = null;
+      }
       // A backtick fence's info string holds no backtick (GFM).
-      const open = lines[i].match(/^([ \t]*)(?:(`{3,})([^`]*)|(~{3,})(.*))$/);
-      if (open) fence = { indent: open[1], marks: open[2] || open[4], diff: (open[3] ?? open[5]).trim() === "diff" };
+      const open = line.match(/^([ \t]*)(?:(`{3,})([^`]*)|(~{3,})(.*))$/);
+      if (open) {
+        fence = {
+          indent: open[1],
+          marks: open[2] || open[4],
+          diff: (open[3] ?? open[5]).trim() === "diff",
+          item: item !== null && open[1].length >= item ? item : null,
+        };
+      }
       continue;
     }
     const close = lines[i].match(/^[ \t]*(`{3,}|~{3,})\s*$/);
