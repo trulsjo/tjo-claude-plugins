@@ -45,16 +45,23 @@ function leakErrors(file, text) {
 function patchErrors(file, text, fixtureLines) {
   const errors = [];
   const lines = text.split("\n");
-  let indent = null;
-  const bodyAt = (i) => (lines[i] || "").slice(indent.length);
+  // The open fence: its indent, and the run of ` or ~ that opened it.
+  let fence = null;
+  // A fenced line loses at most its fence's indent, as GitHub renders it.
+  const bodyAt = (i) => {
+    const line = lines[i] || "";
+    const spaces = line.match(/^ */)[0].length;
+    return line.slice(Math.min(spaces, fence.indent.length));
+  };
   for (let i = 0; i < lines.length; i++) {
-    if (indent === null) {
-      const fence = lines[i].match(/^(\s*)```diff\s*$/);
-      if (fence) indent = fence[1];
+    if (fence === null) {
+      const open = lines[i].match(/^( *)(`{3,}|~{3,})diff\s*$/);
+      if (open) fence = { indent: open[1], marks: open[2] };
       continue;
     }
-    if (/^\s*```\s*$/.test(lines[i])) {
-      indent = null;
+    const close = lines[i].match(/^ *(`{3,}|~{3,})\s*$/);
+    if (close && close[1][0] === fence.marks[0] && close[1].length >= fence.marks.length) {
+      fence = null;
       continue;
     }
     const body = bodyAt(i);

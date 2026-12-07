@@ -61,6 +61,22 @@ test("a saved report whose patch removes a line no fixture holds is refused, nam
   assert.match(errors[0], /scratch\/report\.md:5: .*no fixture.*pct \/ 1000/);
 });
 
+test("a removal line written without its fence's indent is still checked", () => {
+  const text = report("-const d = pct / 1000;\n  +const fraction = pct / 100;\n");
+  const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
+  assert.strictEqual(errors.length, 1, errors.join("\n"));
+  assert.match(errors[0], /report\.md:5: the patch removes .*pct \/ 1000/);
+});
+
+test("a tilde-fenced patch is checked, and a backtick line does not close it", () => {
+  const text = "~~~diff\n-const d = pct / 100;\n```\n-const d = pct / 1000;\n~~~\n```diff\n-x\n";
+  const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
+  assert.deepStrictEqual(
+    errors.map((e) => e.split(": the")[0]),
+    [`${R}:4`, `${R}:7`],
+  );
+});
+
 test("a context line no fixture holds is refused", () => {
   const text = report("  -const d = pct / 100;\n     // Round to dollars.\n");
   assert.strictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors.length, 1);
