@@ -232,7 +232,7 @@ function staleWarnings(repo) {
 }
 
 // Validates the marketplace when its manifest is staged, and a plugin when its manifest or a
-// SKILL.md is: each target takes about 2 s.
+// SKILL.md is: each target takes 1.5 to 2 s.
 function validation(repo) {
   const targets = new Set();
   for (const p of repo.staged) {

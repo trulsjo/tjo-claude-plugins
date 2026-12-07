@@ -118,7 +118,32 @@ test("without claude on PATH a manifest commit passes with one skip line", () =>
   const PATH = process.env.PATH.split(path.delimiter).filter((d) => !hasClaude(d)).join(path.delimiter);
   const r = commit({ "plugins/comment-hygiene/.claude-plugin/plugin.json": '{"name":"comment-hygiene"}\n' }, { ...process.env, PATH });
   assert.strictEqual(r.status, 0, r.output);
-  assert.match(r.output, /claude is not on PATH; plugin validation skipped/);
+  assert.strictEqual(r.output.trim(), "warning: claude is not on PATH; plugin validation skipped");
+});
+
+// These run the real `claude plugin validate`, and are skipped where claude does not start.
+const noClaude = spawnSync("claude", ["--version"]).error ? "claude does not start here" : false;
+const manifest = "plugins/comment-hygiene/.claude-plugin/plugin.json";
+
+test("a broken plugin manifest is refused with validate's output", { skip: noClaude }, () => {
+  const r = commit({ [manifest]: '{"nam":"gone"' });
+  assert.strictEqual(r.status, 1, r.output);
+  assert.match(r.output, /claude plugin validate plugins\/comment-hygiene failed:[\s\S]*Invalid JSON syntax/);
+});
+
+test("validation reads the working tree: a valid staged manifest with a broken working copy is refused", { skip: noClaude }, () => {
+  const { dir, git } = freshRepo();
+  write(dir, { [manifest]: '{"name":"comment-hygiene","version":"1.0.0"}\n' });
+  git("add", "-A");
+  const valid = spawnSync("git", ["commit", "-q", "-m", "valid"], { cwd: dir, encoding: "utf8" });
+  write(dir, { [manifest]: '{"name":"comment-hygiene","version":"1.0.1"}\n' });
+  git("add", "-A");
+  write(dir, { [manifest]: '{"nam":"gone"' });
+  const r = spawnSync("git", ["commit", "-q", "-m", "x"], { cwd: dir, encoding: "utf8" });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.strictEqual(valid.status, 0, valid.stdout + valid.stderr);
+  assert.strictEqual(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /Invalid JSON syntax/);
 });
 
 test("--all finds a committed problem that nothing staged touches", () => {
