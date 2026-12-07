@@ -121,6 +121,20 @@ test("without claude on PATH a manifest commit passes with one skip line", () =>
   assert.match(r.output, /claude is not on PATH; plugin validation skipped/);
 });
 
+test("--all finds a committed problem that nothing staged touches", () => {
+  const { dir, git } = freshRepo();
+  write(dir, { "scripts/run.sh": "if true; then\n" });
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "broken");
+  const checks = path.join(dir, ".githooks", "checks.js");
+  const plain = spawnSync("node", [checks], { cwd: dir, encoding: "utf8" });
+  const all = spawnSync("node", [checks, "--all"], { cwd: dir, encoding: "utf8" });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.strictEqual(plain.status, 0, plain.stderr);
+  assert.strictEqual(all.status, 1, all.stderr);
+  assert.match(all.stderr, /scripts\/run\.sh: line \d+: syntax error/);
+});
+
 test("a commit touching nothing the checks read passes", () => {
   const r = commit({ "notes.txt": "hello\n" });
   assert.strictEqual(r.status, 0, r.output);
