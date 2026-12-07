@@ -12,5 +12,8 @@ test("every check passes on the repository's index", () => {
   assert.strictEqual(r.status, 0, r.stderr);
   // Nothing is printed: no stale recording, and validation ran, unless claude is absent.
   assert.strictEqual(r.stdout, "");
-  assert.strictEqual(r.stderr.replace(/^warning: claude is not on PATH; plugin validation skipped\r?\n/m, ""), "");
+  assert.strictEqual(
+    r.stderr.replace(/^warning: claude is not on PATH; plugin validation skipped\r?\n/m, ""),
+    "",
+  );
 });

@@ -97,7 +97,8 @@ function patchErrors(file, text, fixtureLines) {
       if (!open) continue;
       closeItems(lead.length);
       const itemText = items.length ? items[items.length - 1] : 0;
-      if (lead.length > 0 && (lead.includes("\t") || lead.length !== itemText)) return layoutError(i, "a fence at another indent");
+      if (lead.length > 0 && (lead.includes("\t") || lead.length !== itemText))
+        return layoutError(i, "a fence at another indent");
       if (open[1][0] === "`" && open[2].includes("`")) continue;
       fence = { line: i, indent: lead.length, marks: open[1], diff: open[2].trim() === "diff" };
       continue;
@@ -108,15 +109,23 @@ function patchErrors(file, text, fixtureLines) {
     const body = line.slice(fence.indent);
     const marks = body.trimStart().match(FENCE_LINE);
     if (marks) {
-      const closes = body === body.trimStart() && marks[1][0] === fence.marks[0] && marks[1].length >= fence.marks.length && !marks[2].trim();
-      if (!closes) return layoutError(i, "a fence inside another fence, or a closing line at another indent");
+      const closes =
+        body === body.trimStart() &&
+        marks[1][0] === fence.marks[0] &&
+        marks[1].length >= fence.marks.length &&
+        !marks[2].trim();
+      if (!closes)
+        return layoutError(i, "a fence inside another fence, or a closing line at another indent");
       fence = null;
       continue;
     }
     if (!fence.diff) continue;
     // The +++ line of a header pair keeps the fence's indent too; one short of it is read as any line.
     const nextLine = lines[i + 1] || "";
-    const next = nextLine.slice(0, fence.indent) === " ".repeat(fence.indent) ? nextLine.slice(fence.indent) : "";
+    const next =
+      nextLine.slice(0, fence.indent) === " ".repeat(fence.indent)
+        ? nextLine.slice(fence.indent)
+        : "";
     if (body.startsWith("--- ") && next.startsWith("+++ ")) {
       i++;
       continue;
@@ -124,7 +133,9 @@ function patchErrors(file, text, fixtureLines) {
     if (!/^[- ]/.test(body) || !body.slice(1).trim()) continue;
     if (!fixtureLines.has(body.slice(1).trimEnd())) {
       const kind = body[0] === "-" ? "removes" : "keeps";
-      errors.push(`${file}:${i + 1}: the patch ${kind} a line no fixture holds: ${body.slice(1).trim()}`);
+      errors.push(
+        `${file}:${i + 1}: the patch ${kind} a line no fixture holds: ${body.slice(1).trim()}`,
+      );
     }
   }
   if (fence !== null) return layoutError(fence.line, "a fence that never closes");
@@ -158,9 +169,13 @@ function recordingErrors(repo) {
     errors.push(...leakErrors(file, text));
     if (isReport(file)) patchCheck(file, text);
   }
-  const fixturePlugins = new Set(repo.staged.filter((p) => /^plugins\/[^/]+\/evals\/fixtures\//.test(p)).map(pluginOf));
+  const fixturePlugins = new Set(
+    repo.staged.filter((p) => /^plugins\/[^/]+\/evals\/fixtures\//.test(p)).map(pluginOf),
+  );
   if (fixturePlugins.size) {
-    for (const file of repo.paths.filter((p) => isReport(p) && fixturePlugins.has(pluginOf(p)) && !repo.staged.includes(p))) {
+    for (const file of repo.paths.filter(
+      (p) => isReport(p) && fixturePlugins.has(pluginOf(p)) && !repo.staged.includes(p),
+    )) {
       patchCheck(file, repo.read(file) || "");
     }
   }
@@ -186,7 +201,9 @@ function caseTableNames(readme) {
 // every row names a case; a row ending in * stands for each case it starts.
 function caseTableErrors(repo) {
   const plugins = new Set(
-    repo.staged.filter((p) => /^plugins\/[^/]+\/(?:README\.md|evals\/[^/]+\/case\.yaml)$/.test(p)).map(pluginOf),
+    repo.staged
+      .filter((p) => /^plugins\/[^/]+\/(?:README\.md|evals\/[^/]+\/case\.yaml)$/.test(p))
+      .map(pluginOf),
   );
   const errors = [];
   for (const plugin of plugins) {
@@ -195,15 +212,20 @@ function caseTableErrors(repo) {
     const cases = repo.paths.map((p) => (p.match(caseRe) || [])[1]).filter(Boolean);
     const names = caseTableNames(repo.read(readmePath) || "");
     if (!names) {
-      if (cases.length) errors.push(`${readmePath}: no | Case | Checks | table, though the plugin has eval cases: ${cases.join(", ")}`);
+      if (cases.length)
+        errors.push(
+          `${readmePath}: no | Case | Checks | table, though the plugin has eval cases: ${cases.join(", ")}`,
+        );
       continue;
     }
     const covers = (row, c) => (row.endsWith("*") ? c.startsWith(row.slice(0, -1)) : c === row);
     for (const c of cases) {
-      if (!names.some((n) => covers(n, c))) errors.push(`${readmePath}: the case table has no row for eval case ${c}`);
+      if (!names.some((n) => covers(n, c)))
+        errors.push(`${readmePath}: the case table has no row for eval case ${c}`);
     }
     for (const n of names) {
-      if (!cases.some((c) => covers(n, c))) errors.push(`${readmePath}: the case table names ${n}, which is no eval case`);
+      if (!cases.some((c) => covers(n, c)))
+        errors.push(`${readmePath}: the case table names ${n}, which is no eval case`);
     }
   }
   return errors;
@@ -224,7 +246,9 @@ function rubricErrors(repo) {
     return [`${gone} is deleted, but ${left} is still there: delete both or neither.`];
   }
   if (!/^## Local rules$/m.test(doc)) {
-    return [`${ADOPTED} has no "## Local rules" line, under which adopt-comment-standard keeps this repo's own rules.`];
+    return [
+      `${ADOPTED} has no "## Local rules" line, under which adopt-comment-standard keeps this repo's own rules.`,
+    ];
   }
   const body = doc.replace(/^<!--.*-->\n\n/, "").split(/^## Local rules$/m)[0];
   if (body === rubric + "\n") return [];
@@ -247,7 +271,8 @@ function loadedSkill(history) {
     } catch {
       continue;
     }
-    const texts = typeof content === "string" ? [content] : (content || []).map((b) => b?.text).filter(Boolean);
+    const texts =
+      typeof content === "string" ? [content] : (content || []).map((b) => b?.text).filter(Boolean);
     for (const t of texts) {
       const lf = t.replace(/\r/g, "");
       const m = lf.match(SKILL_LOAD);
@@ -260,12 +285,15 @@ function loadedSkill(history) {
 const skillBody = (skillMd) => skillMd.replace(/^---\n[\s\S]*?\n---\n/, "").trim();
 
 // A turn embeds the skill's whole body, followed only by blank lines and the skill's arguments.
-const embeds = (text, body) => text.startsWith(body) && /^\s*(?:ARGUMENTS: [\s\S]*)?$/.test(text.slice(body.length));
+const embeds = (text, body) =>
+  text.startsWith(body) && /^\s*(?:ARGUMENTS: [\s\S]*)?$/.test(text.slice(body.length));
 
 // A recording replays its turn with the skill text it was recorded with. Re-recording costs a
 // paid run in WSL2, so a stale one warns rather than holding back a skill fix.
 function staleWarnings(repo) {
-  const skillPlugins = new Set(repo.staged.filter((p) => /^plugins\/[^/]+\/skills\/[^/]+\/SKILL\.md$/.test(p)).map(pluginOf));
+  const skillPlugins = new Set(
+    repo.staged.filter((p) => /^plugins\/[^/]+\/skills\/[^/]+\/SKILL\.md$/.test(p)).map(pluginOf),
+  );
   const historyRe = /^plugins\/[^/]+\/evals\/([^/]+)\/history\.jsonl$/;
   if (!skillPlugins.size && !repo.staged.some((p) => historyRe.test(p))) return [];
   const warnings = [];
@@ -276,11 +304,15 @@ function staleWarnings(repo) {
     if (!loaded) continue;
     const skillMd = repo.read(`plugins/${pluginOf(h)}/skills/${loaded.skill}/SKILL.md`);
     if (skillMd === undefined) {
-      warnings.push(`${h}: recorded with the ${loaded.skill} skill, which is gone; re-record or remove ${m[1]}`);
+      warnings.push(
+        `${h}: recorded with the ${loaded.skill} skill, which is gone; re-record or remove ${m[1]}`,
+      );
       continue;
     }
     if (embeds(loaded.text, skillBody(skillMd))) continue;
-    warnings.push(`${h}: recorded with an older ${loaded.skill} skill; re-record ${m[1]} before a paid run`);
+    warnings.push(
+      `${h}: recorded with an older ${loaded.skill} skill; re-record ${m[1]} before a paid run`,
+    );
   }
   return warnings;
 }
@@ -313,16 +345,21 @@ function validation(repo) {
     }
     for (const { source } of listed) {
       const folder = typeof source === "string" && source.replace(/^\.\//, "").replace(/\/$/, "");
-      if (removed.has(folder)) errors.push(`${MARKETPLACE} still lists ${folder}, which this commit removes`);
+      if (removed.has(folder))
+        errors.push(`${MARKETPLACE} still lists ${folder}, which this commit removes`);
     }
   }
   for (const target of targets) {
     const r = repo.run("claude", ["plugin", "validate", target]);
     if (r.error) {
-      const why = r.error.code === "ENOENT" ? "claude is not on PATH" : `claude did not start (${r.error.message})`;
+      const why =
+        r.error.code === "ENOENT"
+          ? "claude is not on PATH"
+          : `claude did not start (${r.error.message})`;
       return { errors, warnings: [`${why}; plugin validation skipped`] };
     }
-    if (r.status !== 0) errors.push(`claude plugin validate ${target} failed:\n${(r.stdout + r.stderr).trim()}`);
+    if (r.status !== 0)
+      errors.push(`claude plugin validate ${target} failed:\n${(r.stdout + r.stderr).trim()}`);
   }
   return { errors, warnings: [] };
 }
@@ -333,8 +370,10 @@ function shellErrors(repo) {
     const text = repo.read(file);
     if (text === undefined) continue;
     const r = repo.run("bash", ["-n"], text);
-    if (r.error) errors.push(`${file}: could not start bash for its syntax check: ${r.error.message}`);
-    else if (r.status !== 0) errors.push(`${file}: ${r.stderr.trim().replace(/^(?:\S*[/\\])?bash(?:\.exe)?: /gm, "")}`);
+    if (r.error)
+      errors.push(`${file}: could not start bash for its syntax check: ${r.error.message}`);
+    else if (r.status !== 0)
+      errors.push(`${file}: ${r.stderr.trim().replace(/^(?:\S*[/\\])?bash(?:\.exe)?: /gm, "")}`);
   }
   return errors;
 }
@@ -347,7 +386,13 @@ function checkCommit(repo) {
   });
   const validated = validation(lf);
   return {
-    errors: [...recordingErrors(lf), ...caseTableErrors(lf), ...rubricErrors(lf), ...validated.errors, ...shellErrors(repo)],
+    errors: [
+      ...recordingErrors(lf),
+      ...caseTableErrors(lf),
+      ...rubricErrors(lf),
+      ...validated.errors,
+      ...shellErrors(repo),
+    ],
     warnings: [...staleWarnings(lf), ...validated.warnings],
   };
 }
@@ -396,21 +441,27 @@ function indexRepo(all) {
       return { mode, oid, stage, path: e.slice(tab + 1) };
     }));
   const indexPaths = () => [...new Set(indexEntries().map((e) => e.path))];
-  const staged = all ? indexPaths() : list(git("diff", "--cached", "--name-only", "--no-renames", "-z"));
+  const staged = all
+    ? indexPaths()
+    : list(git("diff", "--cached", "--name-only", "--no-renames", "-z"));
   // Only regular files are read: a submodule or symlink entry has no text of its own.
   let blobs;
   const read = (p) => {
     if (!blobs) {
       blobs = new Map();
-      const files = indexEntries().filter((e) => e.stage === "0" && /^100(?:644|755)$/.test(e.mode));
+      const files = indexEntries().filter(
+        (e) => e.stage === "0" && /^100(?:644|755)$/.test(e.mode),
+      );
       const r = run("git", ["cat-file", "--batch"], files.map((e) => `${e.oid}\n`).join(""));
-      if (r.error || r.status !== 0) throw new Error(`git cat-file --batch: ${r.error || r.stderr}`);
+      if (r.error || r.status !== 0)
+        throw new Error(`git cat-file --batch: ${r.error || r.stderr}`);
       let at = 0;
       for (const e of files) {
         const eol = r.stdout.indexOf(10, at);
         const header = r.stdout.slice(at, eol).toString();
         const m = header.match(/^([0-9a-f]+) blob (\d+)$/);
-        if (eol < 0 || !m || m[1] !== e.oid) throw new Error(`git cat-file --batch: ${e.path} read as "${header}"`);
+        if (eol < 0 || !m || m[1] !== e.oid)
+          throw new Error(`git cat-file --batch: ${e.path} read as "${header}"`);
         at = eol + 1;
         blobs.set(e.path, r.stdout.slice(at, at + Number(m[2])).toString("utf8"));
         at += Number(m[2]) + 1;

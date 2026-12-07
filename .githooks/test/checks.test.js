@@ -50,7 +50,9 @@ const fixture = "const d = pct / 100;\r\n  // Round to cents.\r\nreturn t * d;\r
 const report = (patch) => `# Report\n\n- refactor:\n  \`\`\`diff\n${patch}  \`\`\`\n`;
 
 test("a saved report whose patch removes and keeps fixture lines passes", () => {
-  const text = report("  -const d = pct / 100;\n  +const fraction = pct / 100;\n     // Round to cents.\n");
+  const text = report(
+    "  -const d = pct / 100;\n  +const fraction = pct / 100;\n     // Round to cents.\n",
+  );
   assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
 });
 
@@ -69,68 +71,228 @@ test("after a sub-list, a fence at the outer item's text is read", () => {
     const text = `- a:\n  - sub one\n${between}\n  \`\`\`diff\n${bad}\n  \`\`\`\n`;
     const line = between ? 6 : 5;
     const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
-    assert.deepStrictEqual(errors.map((e) => e.split(": the")[0]), [`${R}:${line}`], JSON.stringify(between));
+    assert.deepStrictEqual(
+      errors.map((e) => e.split(": the")[0]),
+      [`${R}:${line}`],
+      JSON.stringify(between),
+    );
   }
 });
 
 test("a sub-item's fence stands at the sub-item's text, and no column between is taken", () => {
   const ok = "- a:\n  - sub one\n\n    ```diff\n    -const d = pct / 1000;\n    ```\n";
-  assert.deepStrictEqual(checkCommit(repo({ [R]: ok, [F]: fixture }, [R])).errors.map((e) => e.split(": the")[0]), [`${R}:5`]);
+  assert.deepStrictEqual(
+    checkCommit(repo({ [R]: ok, [F]: fixture }, [R])).errors.map((e) => e.split(": the")[0]),
+    [`${R}:5`],
+  );
   const between = "- a:\n  - sub one\n\n   ```diff\n   -x\n   ```\n";
-  assert.deepStrictEqual(checkCommit(repo({ [R]: between, [F]: fixture }, [R])).errors.map((e) => e.split(";")[0]), [`${R}:4: a fence at another indent`]);
+  assert.deepStrictEqual(
+    checkCommit(repo({ [R]: between, [F]: fixture }, [R])).errors.map((e) => e.split(";")[0]),
+    [`${R}:4: a fence at another indent`],
+  );
 });
 
 test("a file header pair at its fence's indent is skipped, and the patch after it read", () => {
-  const text = report("  --- a/shop/src/cart.ts\n  +++ b/shop/src/cart.ts\n  -const d = pct / 1000;\n");
+  const text = report(
+    "  --- a/shop/src/cart.ts\n  +++ b/shop/src/cart.ts\n  -const d = pct / 1000;\n",
+  );
   const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
-  assert.deepStrictEqual(errors.map((e) => e.split(": the")[0]), [`${R}:7`]);
+  assert.deepStrictEqual(
+    errors.map((e) => e.split(": the")[0]),
+    [`${R}:7`],
+  );
 });
 
 test("each fence layout the audit skill writes is read", () => {
   const bad = "-const d = pct / 1000;";
   const text = [
-    "```diff", bad, "```", "",
-    "- item:", "", "  ```diff", "  " + bad, "  ```", "",
-    "1. step:", "   more of the step", "", "   ```diff", "   " + bad, "   ```", "",
-    "- a", "  - b", "", "    ````diff", "    " + bad, "", "    ````", "",
-    "* * *", "", "~~~diff", bad, "~~~", "",
+    "```diff",
+    bad,
+    "```",
+    "",
+    "- item:",
+    "",
+    "  ```diff",
+    "  " + bad,
+    "  ```",
+    "",
+    "1. step:",
+    "   more of the step",
+    "",
+    "   ```diff",
+    "   " + bad,
+    "   ```",
+    "",
+    "- a",
+    "  - b",
+    "",
+    "    ````diff",
+    "    " + bad,
+    "",
+    "    ````",
+    "",
+    "* * *",
+    "",
+    "~~~diff",
+    bad,
+    "~~~",
+    "",
   ].join("\n");
   const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
-  assert.deepStrictEqual(errors.map((e) => e.split(": the")[0]), [2, 8, 15, 22, 29].map((n) => `${R}:${n}`));
+  assert.deepStrictEqual(
+    errors.map((e) => e.split(": the")[0]),
+    [2, 8, 15, 22, 29].map((n) => `${R}:${n}`),
+  );
 });
 
 for (const [what, text, line, why] of [
-  ["a top-level fence indented", "Text.\n\n  ```diff\n-const d = pct / 1000;\n  ```\n", 3, "a fence at another indent"],
-  ["a fence indented with a tab under a list item", "- refactor:\n\t```diff\n\t-const d = pct / 1000;\n\t```\n", 2, "a fence at another indent"],
-  ["a fence indented past its list item's text", "- refactor:\n\n    ```diff\n    -x\n    ```\n", 3, "a fence at another indent"],
-  ["a fence after a thematic break, indented as if in an item", "- - -\n\n  ```diff\n-not a fixture line\n  ```\n", 3, "a fence at another indent"],
-  ["an unindented removal in a list item's fence", report("-const d = pct / 1000;\n  +x\n"), 5, "a line indented less than its fence"],
-  ["a fence left open in a list item", "- item:\n\n  ```ts\n  const x = 1;\n\nAfter the list.\n\n```diff\n-gone\n```\n", 6, "a line indented less than its fence"],
-  ["a list item's fence ended by a less-indented line, then a root diff", "- a\n\n  ```diff\n-gone line\n  ```\n\n```diff\n-gone line\n```\n", 4, "a line indented less than its fence"],
-  ["a diff fence inside another fence", "````text\n~~~diff\n-x\n~~~\n````\n", 2, "a fence inside another fence, or a closing line at another indent"],
-  ["a backtick line inside a tilde fence", "~~~diff\n-x\n```\n~~~\n", 3, "a fence inside another fence, or a closing line at another indent"],
-  ["a closing line at another indent", "- a\n\n  ```diff\n  -x\n   ```\n", 5, "a fence inside another fence, or a closing line at another indent"],
+  [
+    "a top-level fence indented",
+    "Text.\n\n  ```diff\n-const d = pct / 1000;\n  ```\n",
+    3,
+    "a fence at another indent",
+  ],
+  [
+    "a fence indented with a tab under a list item",
+    "- refactor:\n\t```diff\n\t-const d = pct / 1000;\n\t```\n",
+    2,
+    "a fence at another indent",
+  ],
+  [
+    "a fence indented past its list item's text",
+    "- refactor:\n\n    ```diff\n    -x\n    ```\n",
+    3,
+    "a fence at another indent",
+  ],
+  [
+    "a fence after a thematic break, indented as if in an item",
+    "- - -\n\n  ```diff\n-not a fixture line\n  ```\n",
+    3,
+    "a fence at another indent",
+  ],
+  [
+    "an unindented removal in a list item's fence",
+    report("-const d = pct / 1000;\n  +x\n"),
+    5,
+    "a line indented less than its fence",
+  ],
+  [
+    "a fence left open in a list item",
+    "- item:\n\n  ```ts\n  const x = 1;\n\nAfter the list.\n\n```diff\n-gone\n```\n",
+    6,
+    "a line indented less than its fence",
+  ],
+  [
+    "a list item's fence ended by a less-indented line, then a root diff",
+    "- a\n\n  ```diff\n-gone line\n  ```\n\n```diff\n-gone line\n```\n",
+    4,
+    "a line indented less than its fence",
+  ],
+  [
+    "a diff fence inside another fence",
+    "````text\n~~~diff\n-x\n~~~\n````\n",
+    2,
+    "a fence inside another fence, or a closing line at another indent",
+  ],
+  [
+    "a backtick line inside a tilde fence",
+    "~~~diff\n-x\n```\n~~~\n",
+    3,
+    "a fence inside another fence, or a closing line at another indent",
+  ],
+  [
+    "a closing line at another indent",
+    "- a\n\n  ```diff\n  -x\n   ```\n",
+    5,
+    "a fence inside another fence, or a closing line at another indent",
+  ],
   ["a fence that never closes", "```diff\n-const d = pct / 100;\n", 1, "a fence that never closes"],
-  ["a header's +++ line short of its fence's indent", "- a\n\n  ```diff\n  --- a/file\nxx+++ b/file\n  ```\n", 5, "a line indented less than its fence"],
-  ["a fence in a blockquote", "> ```diff\n> -not a fixture line\n> ```\n", 1, "a quoted line holding ``` or ~~~"],
-  ["a fence in a nested blockquote in a list item", "- a\n\n  > > ~~~diff\n  > > -x\n  > > ~~~\n", 3, "a quoted line holding ``` or ~~~"],
-  ["a fence in a list item in a blockquote", "> - ```diff\n>   -not a fixture line\n>   ```\n", 1, "a quoted line holding ``` or ~~~"],
-  ["a fence in a blockquote in a list item, left open", "- > ```diff\n  > -not a fixture line\n\nAfter.\n", 1, "a quoted line holding ``` or ~~~"],
-  ["a fence in a list item in a blockquote in a list item", "1. > * ~~~diff\n   >   -x\n   >   ~~~\n", 1, "a quoted line holding ``` or ~~~"],
-  ["a fence three columns past a quote's optional space", ">    ```diff\n>    -x\n>    ```\n", 1, "a quoted line holding ``` or ~~~"],
-  ["a fence a tab past a quote mark", ">\t```diff\n>\t-x\n>\t```\n", 1, "a quoted line holding ``` or ~~~"],
-  ["a fence four spaces past a quoted list marker", "> -    ~~~diff\n>      -x\n>      ~~~\n", 1, "a quoted line holding ``` or ~~~"],
-  ["a quoted fence in a sub-item, four spaces in", "- a\n\n    - > ```x\n", 3, "a quoted line holding ``` or ~~~"],
-  ["a quoted fence in a list item three spaces in", "Text.\n\n   - > ```x\n", 3, "a quoted line holding ``` or ~~~"],
-  ["a fence in a sub-list in a blockquote", "Text.\n\n> 1. * ~~~diff\n>      -x\n>      ~~~\n", 3, "a quoted line holding ``` or ~~~"],
+  [
+    "a header's +++ line short of its fence's indent",
+    "- a\n\n  ```diff\n  --- a/file\nxx+++ b/file\n  ```\n",
+    5,
+    "a line indented less than its fence",
+  ],
+  [
+    "a fence in a blockquote",
+    "> ```diff\n> -not a fixture line\n> ```\n",
+    1,
+    "a quoted line holding ``` or ~~~",
+  ],
+  [
+    "a fence in a nested blockquote in a list item",
+    "- a\n\n  > > ~~~diff\n  > > -x\n  > > ~~~\n",
+    3,
+    "a quoted line holding ``` or ~~~",
+  ],
+  [
+    "a fence in a list item in a blockquote",
+    "> - ```diff\n>   -not a fixture line\n>   ```\n",
+    1,
+    "a quoted line holding ``` or ~~~",
+  ],
+  [
+    "a fence in a blockquote in a list item, left open",
+    "- > ```diff\n  > -not a fixture line\n\nAfter.\n",
+    1,
+    "a quoted line holding ``` or ~~~",
+  ],
+  [
+    "a fence in a list item in a blockquote in a list item",
+    "1. > * ~~~diff\n   >   -x\n   >   ~~~\n",
+    1,
+    "a quoted line holding ``` or ~~~",
+  ],
+  [
+    "a fence three columns past a quote's optional space",
+    ">    ```diff\n>    -x\n>    ```\n",
+    1,
+    "a quoted line holding ``` or ~~~",
+  ],
+  [
+    "a fence a tab past a quote mark",
+    ">\t```diff\n>\t-x\n>\t```\n",
+    1,
+    "a quoted line holding ``` or ~~~",
+  ],
+  [
+    "a fence four spaces past a quoted list marker",
+    "> -    ~~~diff\n>      -x\n>      ~~~\n",
+    1,
+    "a quoted line holding ``` or ~~~",
+  ],
+  [
+    "a quoted fence in a sub-item, four spaces in",
+    "- a\n\n    - > ```x\n",
+    3,
+    "a quoted line holding ``` or ~~~",
+  ],
+  [
+    "a quoted fence in a list item three spaces in",
+    "Text.\n\n   - > ```x\n",
+    3,
+    "a quoted line holding ``` or ~~~",
+  ],
+  [
+    "a fence in a sub-list in a blockquote",
+    "Text.\n\n> 1. * ~~~diff\n>      -x\n>      ~~~\n",
+    3,
+    "a quoted line holding ``` or ~~~",
+  ],
 ]) {
   test(`${what} is refused, naming the line, and its patches are not read`, () => {
     const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
-    assert.deepStrictEqual(errors.map((e) => e.split("; a saved report")[0]), [`${R}:${line}: ${why}`]);
+    assert.deepStrictEqual(
+      errors.map((e) => e.split("; a saved report")[0]),
+      [`${R}:${line}: ${why}`],
+    );
   });
 }
 
-for (const [what, indent] of [["a tab", "\t"], ["four spaces", "    "]]) {
+for (const [what, indent] of [
+  ["a tab", "\t"],
+  ["four spaces", "    "],
+]) {
   test(`a quoted diff fence indented ${what} in a list item is refused, naming the line`, () => {
     const text = `- item\n\n${indent}> \`\`\`diff\n${indent}> -not a fixture line\n${indent}> \`\`\`\n`;
     const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
@@ -144,7 +306,11 @@ for (const [what, indent] of [["a tab", "\t"], ["four spaces", "    "]]) {
 for (const [what, text, line] of [
   ["an inline code span of three backticks", "> run ```x``` here\n", 1],
   ["a tilde fence whose info string holds a backtick", "> ~~~x`y\n> -x\n> ~~~\n", 1],
-  ["a dash that is no list marker, before a run of backticks", "> -note: ```diff tags a fence\n", 1],
+  [
+    "a dash that is no list marker, before a run of backticks",
+    "> -note: ```diff tags a fence\n",
+    1,
+  ],
   ["indented code five spaces past a quote mark", ">      - ```x\n", 1],
   ["indented code five spaces past a quoted list marker", "> -     ```diff\n", 1],
   ["indented code at the top level, four spaces in", "Text.\n\n    - > ```x\n", 3],
@@ -152,7 +318,10 @@ for (const [what, text, line] of [
 ]) {
   test(`a quoted line holding ${what} is refused, naming the line`, () => {
     const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
-    assert.deepStrictEqual(errors.map((e) => e.split("; a saved report")[0]), [`${R}:${line}: a quoted line holding \`\`\` or ~~~`]);
+    assert.deepStrictEqual(
+      errors.map((e) => e.split("; a saved report")[0]),
+      [`${R}:${line}: a quoted line holding \`\`\` or ~~~`],
+    );
   });
 }
 
@@ -169,7 +338,10 @@ for (const [where, text, line] of [
 ]) {
   test(`a quoted line holding a fence mark ${where} is refused, naming the line`, () => {
     const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
-    assert.deepStrictEqual(errors.map((e) => e.split("; a saved report")[0]), [`${R}:${line}: a quoted line holding \`\`\` or ~~~`]);
+    assert.deepStrictEqual(
+      errors.map((e) => e.split("; a saved report")[0]),
+      [`${R}:${line}: a quoted line holding \`\`\` or ~~~`],
+    );
   });
 }
 
@@ -216,7 +388,11 @@ const realRun = (cmd, args, input) => {
 };
 
 test("a staged shell script with a syntax error is refused, naming it", () => {
-  const r = repo({ "a/ok.sh": "echo hi\n", "a/bad.sh": "if true; then\n  echo\n" }, ["a/ok.sh", "a/bad.sh"], realRun);
+  const r = repo(
+    { "a/ok.sh": "echo hi\n", "a/bad.sh": "if true; then\n  echo\n" },
+    ["a/ok.sh", "a/bad.sh"],
+    realRun,
+  );
   const { errors } = checkCommit(r);
   assert.strictEqual(errors.length, 1, errors.join("\n"));
   assert.match(errors[0], /^a\/bad\.sh: /);
@@ -225,7 +401,11 @@ test("a staged shell script with a syntax error is refused, naming it", () => {
 test("bash -n reads a staged script as staged, Windows line endings included", () => {
   // Git Bash accepts CRLF; Linux bash refuses it, so the check must pass it on unchanged.
   const inputs = [];
-  const r = repo({ "a/crlf.sh": "echo hi\r\n" }, ["a/crlf.sh"], (cmd, args, input) => (inputs.push(input), { status: 0, stdout: "", stderr: "" }));
+  const r = repo(
+    { "a/crlf.sh": "echo hi\r\n" },
+    ["a/crlf.sh"],
+    (cmd, args, input) => (inputs.push(input), { status: 0, stdout: "", stderr: "" }),
+  );
   checkCommit(r);
   assert.deepStrictEqual(inputs, ["echo hi\r\n"]);
 });
@@ -238,7 +418,11 @@ test("bash's name is cut from its error however bash was started", () => {
     "mybash: line 2: z",
   ];
   const errors = said.map((stderr) => {
-    const r = repo({ "a/bad.sh": "if true; then\n" }, ["a/bad.sh"], () => ({ status: 2, stdout: "", stderr }));
+    const r = repo({ "a/bad.sh": "if true; then\n" }, ["a/bad.sh"], () => ({
+      status: 2,
+      stdout: "",
+      stderr,
+    }));
     return checkCommit(r).errors[0];
   });
   assert.deepStrictEqual(errors, [
@@ -279,24 +463,42 @@ test("removing a plugin validates the marketplace, not the plugin's folder", () 
 });
 
 test("removing a plugin the marketplace still lists is refused, with or without claude", () => {
-  const listing = JSON.stringify({ plugins: [{ name: "p", source: "./plugins/p/" }, { name: "q", source: "./plugins/q" }] });
+  const listing = JSON.stringify({
+    plugins: [
+      { name: "p", source: "./plugins/p/" },
+      { name: "q", source: "./plugins/q" },
+    ],
+  });
   const message = `${MP} still lists plugins/p, which this commit removes`;
   assert.deepStrictEqual(checkCommit(repo({ [MP]: listing }, [PJ, SK])).errors, [message]);
-  const noClaude = () => ({ error: Object.assign(new Error("spawn claude ENOENT"), { code: "ENOENT" }) });
-  assert.deepStrictEqual(checkCommit(repo({ [MP]: listing }, [PJ, SK], noClaude)).errors, [message]);
+  const noClaude = () => ({
+    error: Object.assign(new Error("spawn claude ENOENT"), { code: "ENOENT" }),
+  });
+  assert.deepStrictEqual(checkCommit(repo({ [MP]: listing }, [PJ, SK], noClaude)).errors, [
+    message,
+  ]);
 });
 
 test("a failed read of the marketplace is not taken as an empty listing", () => {
-  const r = repo({ [MP]: JSON.stringify({ plugins: [{ name: "p", source: "./plugins/p" }] }) }, [PJ, SK]);
+  const r = repo({ [MP]: JSON.stringify({ plugins: [{ name: "p", source: "./plugins/p" }] }) }, [
+    PJ,
+    SK,
+  ]);
   r.read = (p) => {
-    if (p === MP) throw new Error("git cat-file --batch: .claude-plugin/marketplace.json read as \"x missing\"");
+    if (p === MP)
+      throw new Error('git cat-file --batch: .claude-plugin/marketplace.json read as "x missing"');
     return undefined;
   };
   assert.throws(() => checkCommit(r), /marketplace\.json read as/);
 });
 
 test("removing a plugin along with its marketplace entry passes", () => {
-  const listing = JSON.stringify({ plugins: [{ name: "q", source: "./plugins/q" }, { name: "pp", source: "./plugins/pp" }] });
+  const listing = JSON.stringify({
+    plugins: [
+      { name: "q", source: "./plugins/q" },
+      { name: "pp", source: "./plugins/pp" },
+    ],
+  });
   assert.deepStrictEqual(checkCommit(repo({ [MP]: listing }, [PJ, SK, MP])).errors, []);
 });
 
@@ -320,7 +522,9 @@ test("a failed validation is refused with validate's output", () => {
 });
 
 test("without claude on PATH, validation is skipped with one warning", () => {
-  const r = repo(manifests, [PJ], () => ({ error: Object.assign(new Error("spawn claude ENOENT"), { code: "ENOENT" }) }));
+  const r = repo(manifests, [PJ], () => ({
+    error: Object.assign(new Error("spawn claude ENOENT"), { code: "ENOENT" }),
+  }));
   const { errors, warnings } = checkCommit(r);
   assert.deepStrictEqual(errors, []);
   assert.strictEqual(warnings.length, 1);
@@ -341,7 +545,11 @@ const readme = (rows) =>
   "\nAfter the table.\n";
 
 test("a staged eval case with no row in the README's case table is refused, naming it", () => {
-  const files = { [RM]: readme(["audit-one"]), [caseYaml("audit-one")]: "x", [caseYaml("audit-two")]: "x" };
+  const files = {
+    [RM]: readme(["audit-one"]),
+    [caseYaml("audit-one")]: "x",
+    [caseYaml("audit-two")]: "x",
+  };
   const { errors } = checkCommit(repo(files, [caseYaml("audit-two")]));
   assert.deepStrictEqual(errors, [`${RM}: the case table has no row for eval case audit-two`]);
 });
@@ -363,7 +571,9 @@ for (const [what, files] of [
 ]) {
   test(`${what} is refused while the plugin has eval cases`, () => {
     const { errors } = checkCommit(repo({ ...files, [caseYaml("audit-one")]: "x" }, [RM]));
-    assert.deepStrictEqual(errors, [`${RM}: no | Case | Checks | table, though the plugin has eval cases: audit-one`]);
+    assert.deepStrictEqual(errors, [
+      `${RM}: no | Case | Checks | table, though the plugin has eval cases: audit-one`,
+    ]);
   });
 }
 
@@ -388,7 +598,10 @@ const adopted = (body, local = "") =>
   `<!-- Installed by comment-hygiene:adopt-comment-standard, version 0.3.0. -->\n\n${body}\n## Local rules\n${local}`;
 
 test("a rubric change without the re-adopted doc is refused, saying how to fix it", () => {
-  const files = { [RU]: rubric.replace("how", "how or why"), [DOC]: adopted(rubric.replace(/\r/g, "")) };
+  const files = {
+    [RU]: rubric.replace("how", "how or why"),
+    [DOC]: adopted(rubric.replace(/\r/g, "")),
+  };
   const { errors } = checkCommit(repo(files, [RU]));
   assert.strictEqual(errors.length, 1);
   assert.deepStrictEqual(errors, [
@@ -401,7 +614,9 @@ test("a rubric change without the re-adopted doc is refused, saying how to fix i
 test("an adopted doc with no Local rules heading is refused, even holding the rubric", () => {
   const doc = adopted(rubric.replace(/\r/g, "")).replace(/## Local rules\n$/, "");
   const { errors } = checkCommit(repo({ [RU]: rubric, [DOC]: doc }, [DOC]));
-  assert.deepStrictEqual(errors, [`${DOC} has no "## Local rules" line, under which adopt-comment-standard keeps this repo's own rules.`]);
+  assert.deepStrictEqual(errors, [
+    `${DOC} has no "## Local rules" line, under which adopt-comment-standard keeps this repo's own rules.`,
+  ]);
 });
 
 test("a rubric change staged with the re-adopted doc passes", () => {
@@ -427,7 +642,12 @@ const history = (skill, body) =>
       type: "user",
       message: {
         role: "user",
-        content: [{ type: "text", text: `Base directory for this skill: \${CLAUDE_PLUGIN_ROOT}/skills/${skill}\n\n${body}\n\nARGUMENTS: src/` }],
+        content: [
+          {
+            type: "text",
+            text: `Base directory for this skill: \${CLAUDE_PLUGIN_ROOT}/skills/${skill}\n\n${body}\n\nARGUMENTS: src/`,
+          },
+        ],
       },
     },
   ]
@@ -444,24 +664,38 @@ test("a skill change that leaves a recording stale commits with a warning naming
   };
   const { errors, warnings } = checkCommit(repo(files, [skillA, skillB], quiet));
   assert.deepStrictEqual(errors, []);
-  assert.deepStrictEqual(warnings, [`${H}: recorded with an older alpha skill; re-record case-a before a paid run`]);
+  assert.deepStrictEqual(warnings, [
+    `${H}: recorded with an older alpha skill; re-record case-a before a paid run`,
+  ]);
 });
 
 test("deleting a skill warns for each recording that loads it, naming the case", () => {
-  const files = { [skillB]: skillFile("# beta"), [H]: history("alpha", "# alpha"), [H2]: history("beta", "# beta") };
+  const files = {
+    [skillB]: skillFile("# beta"),
+    [H]: history("alpha", "# alpha"),
+    [H2]: history("beta", "# beta"),
+  };
   const { errors, warnings } = checkCommit(repo(files, [skillA], quiet));
   assert.deepStrictEqual(errors, []);
-  assert.deepStrictEqual(warnings, [`${H}: recorded with the alpha skill, which is gone; re-record or remove case-a`]);
+  assert.deepStrictEqual(warnings, [
+    `${H}: recorded with the alpha skill, which is gone; re-record or remove case-a`,
+  ]);
 });
 
 test("a recording whose skill text follows its Base directory line with CRLF is still read", () => {
-  const files = { [skillA]: skillFile("# alpha\n\nNew text."), [H]: history("alpha", "# alpha").replace(/\\n\\n# alpha/, "\\r\\n\\r\\n# alpha") };
+  const files = {
+    [skillA]: skillFile("# alpha\n\nNew text."),
+    [H]: history("alpha", "# alpha").replace(/\\n\\n# alpha/, "\\r\\n\\r\\n# alpha"),
+  };
   assert.ok(files[H].includes("alpha\\r\\n\\r\\n# alpha"));
   assert.strictEqual(checkCommit(repo(files, [skillA], quiet)).warnings.length, 1);
 });
 
 test("a recording matching its skill, line endings aside, gives no warning", () => {
-  const files = { [skillA]: skillFile("# alpha\n\nSame."), [H]: history("alpha", "# alpha\r\n\r\nSame.") };
+  const files = {
+    [skillA]: skillFile("# alpha\n\nSame."),
+    [H]: history("alpha", "# alpha\r\n\r\nSame."),
+  };
   assert.deepStrictEqual(checkCommit(repo(files, [H], quiet)).warnings, []);
 });
 
@@ -470,7 +704,10 @@ for (const [what, current] of [
   ["its first line cut", "Same.\n\nMore."],
 ]) {
   test(`a skill with ${what} leaves its recording stale`, () => {
-    const files = { [skillA]: skillFile(current), [H]: history("alpha", "# alpha\r\n\r\nSame.\r\n\r\nMore.") };
+    const files = {
+      [skillA]: skillFile(current),
+      [H]: history("alpha", "# alpha\r\n\r\nSame.\r\n\r\nMore."),
+    };
     assert.strictEqual(checkCommit(repo(files, [skillA], quiet)).warnings.length, 1);
   });
 }
@@ -530,7 +767,8 @@ test("example addresses in any case pass", () => {
 });
 
 test("a home or Users folder inside a project path is no leak", () => {
-  const text = '{"x":"app/home/index.ts sub-a/home/x docs/Users/guide.md ab/Users/x ~/home/x GET /v/users/42 GET /v/users/42/posts GET /c/users/42 GET /c/users/42/"}\n';
+  const text =
+    '{"x":"app/home/index.ts sub-a/home/x docs/Users/guide.md ab/Users/x ~/home/x GET /v/users/42 GET /v/users/42/posts GET /c/users/42 GET /c/users/42/"}\n';
   assert.deepStrictEqual(checkCommit(repo({ [H]: text }, [H])).errors, []);
 });
 
