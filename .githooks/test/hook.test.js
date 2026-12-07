@@ -83,7 +83,10 @@ test("the staged copy of a shell script is checked, not the working tree's", () 
 
 test("a submodule entry sorting before a staged script does not hide the script from its check", () => {
   const { dir, git } = freshRepo();
-  git("update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},a-sub`);
+  // An object ID the clone lacks, as long as the repository's hash makes them (SHA-1 or SHA-256).
+  const absent = "1".repeat(git("rev-parse", "HEAD").stdout.trim().length);
+  const added = git("update-index", "--add", "--cacheinfo", `160000,${absent},a-sub`);
+  assert.strictEqual(added.status, 0, added.stderr);
   write(dir, { "scripts/run.sh": "if true; then\n" });
   git("add", "scripts/run.sh");
   const r = spawnSync("git", ["commit", "-q", "-m", "x"], { cwd: dir, encoding: "utf8" });
