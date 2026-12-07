@@ -265,24 +265,33 @@ function indexRepo(all) {
     return r.stdout;
   };
   const list = (buf) => buf.toString().split("\0").filter(Boolean);
-  let paths;
-  const indexPaths = () => (paths ??= list(git("ls-files", "-z")));
+  // Each index entry: "<mode> <object> <stage>\t<path>".
+  let entries;
+  const indexEntries = () =>
+    (entries ??= list(git("ls-files", "-s", "-z")).map((e) => {
+      const tab = e.indexOf("\t");
+      const [mode, oid, stage] = e.slice(0, tab).split(" ");
+      return { mode, oid, stage, path: e.slice(tab + 1) };
+    }));
+  const indexPaths = () => [...new Set(indexEntries().map((e) => e.path))];
   const staged = all ? indexPaths() : list(git("diff", "--cached", "--name-only", "--no-renames", "-z"));
+  // Only regular files are read: a submodule or symlink entry has no text of its own.
   let blobs;
   const read = (p) => {
     if (!blobs) {
       blobs = new Map();
-      const names = indexPaths();
-      const out = run("git", ["cat-file", "--batch"], names.map((q) => `:${q}\n`).join("")).stdout;
+      const files = indexEntries().filter((e) => e.stage === "0" && /^100(644|755)$/.test(e.mode));
+      const r = run("git", ["cat-file", "--batch"], files.map((e) => `${e.oid}\n`).join(""));
+      if (r.error || r.status !== 0) throw new Error(`git cat-file --batch: ${r.error || r.stderr}`);
       let at = 0;
-      for (const q of names) {
-        const eol = out.indexOf(10, at);
-        const header = out.slice(at, eol).toString().split(" ");
+      for (const e of files) {
+        const eol = r.stdout.indexOf(10, at);
+        const header = r.stdout.slice(at, eol).toString();
+        const m = header.match(/^([0-9a-f]+) blob (\d+)$/);
+        if (eol < 0 || !m || m[1] !== e.oid) throw new Error(`git cat-file --batch: ${e.path} read as "${header}"`);
         at = eol + 1;
-        if (header[1] === "missing") continue;
-        const size = Number(header[2]);
-        blobs.set(q, out.slice(at, at + size).toString("utf8"));
-        at += size + 1;
+        blobs.set(e.path, r.stdout.slice(at, at + Number(m[2])).toString("utf8"));
+        at += Number(m[2]) + 1;
       }
     }
     return blobs.get(p);
@@ -302,7 +311,14 @@ function indexRepo(all) {
 
 if (require.main === module) {
   const all = process.argv.includes("--all");
-  const { errors, warnings } = checkCommit(indexRepo(all));
+  let result;
+  try {
+    result = checkCommit(indexRepo(all));
+  } catch (e) {
+    console.error(`pre-commit: ${e.message}; commit refused.`);
+    process.exit(1);
+  }
+  const { errors, warnings } = result;
   for (const w of warnings) console.error(`warning: ${w}`);
   for (const e of errors) console.error(e);
   if (errors.length) {
