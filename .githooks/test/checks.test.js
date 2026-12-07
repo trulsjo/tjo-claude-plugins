@@ -96,6 +96,12 @@ test("a fixture change that keeps every patched line passes, and reads no other 
   assert.deepStrictEqual(checkCommit(repo(files, [F])).errors, []);
 });
 
+test("a tab-indented fence, as under a list item, is checked", () => {
+  const text = "- refactor:\n\t```diff\n\t-const d = pct / 100;\n\t-const d = pct / 1000;\n\t```\n";
+  const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
+  assert.deepStrictEqual(errors.map((e) => e.split(": the")[0]), [`${R}:4`]);
+});
+
 test("a context line no fixture holds is refused", () => {
   const text = report("  -const d = pct / 100;\n     // Round to dollars.\n");
   assert.strictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors.length, 1);

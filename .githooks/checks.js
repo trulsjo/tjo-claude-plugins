@@ -52,19 +52,19 @@ function patchErrors(file, text, fixtureLines) {
   const lines = text.split("\n");
   // The open fence: its indent, and the run of ` or ~ that opened it.
   let fence = null;
-  // A fenced line loses at most its fence's indent, as GitHub renders it.
+  // A fenced line loses at most its fence's indent (spaces or tabs), as GitHub renders it.
   const bodyAt = (i) => {
     const line = lines[i] || "";
-    const spaces = line.match(/^ */)[0].length;
-    return line.slice(Math.min(spaces, fence.indent.length));
+    const blank = line.match(/^[ \t]*/)[0].length;
+    return line.slice(Math.min(blank, fence.indent.length));
   };
   for (let i = 0; i < lines.length; i++) {
     if (fence === null) {
-      const open = lines[i].match(/^( *)(`{3,}|~{3,})diff\s*$/);
+      const open = lines[i].match(/^([ \t]*)(`{3,}|~{3,})diff\s*$/);
       if (open) fence = { indent: open[1], marks: open[2] };
       continue;
     }
-    const close = lines[i].match(/^ *(`{3,}|~{3,})\s*$/);
+    const close = lines[i].match(/^[ \t]*(`{3,}|~{3,})\s*$/);
     if (close && close[1][0] === fence.marks[0] && close[1].length >= fence.marks.length) {
       fence = null;
       continue;
