@@ -16,7 +16,13 @@ const PATH_START = String.raw`(?:^|[^\w~$}]|\\[nrt]|(?:^|[\s"'=])-[A-Za-z])`;
 const LEAKS = [
   [new RegExp(PATH_START + String.raw`\/(home|Users)\/[^/\s"\\]+`), "a home folder"],
   [
-    new RegExp(String.raw`\/mnt\/[a-z]\/Users\/|` + PATH_START + String.raw`\/[a-z]\/Users\/|[A-Za-z]:(\\\\|\\|\/)Users(\\\\|\\|\/)`, "i"),
+    // Windows ignores case in its own and WSL's forms; Git Bash's /c/Users/ takes its capital, so
+    // that a route such as /v/users/42 is no user folder.
+    new RegExp(
+      String.raw`\/mnt\/[A-Za-z]\/[Uu][Ss][Ee][Rr][Ss]\/|` +
+        PATH_START +
+        String.raw`\/[A-Za-z]\/Users\/|[A-Za-z]:(\\\\|\\|\/)[Uu][Ss][Ee][Rr][Ss](\\\\|\\|\/)`,
+    ),
     "a user folder",
   ],
   [/\/tmp\/(?!comments-eval(?![\w.-]))[\w.-]+/, "a /tmp/ name other than /tmp/comments-eval"],
