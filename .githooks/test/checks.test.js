@@ -77,6 +77,25 @@ test("a tilde-fenced patch is checked, and a backtick line does not close it", (
   );
 });
 
+for (const [what, files] of [
+  ["changing a fixture", { [F]: "const d = pct / 10;\n" }],
+  ["deleting a fixture", {}],
+]) {
+  test(`${what} rechecks the saved reports whose patches it held`, () => {
+    const text = report("  -const d = pct / 100;\n  +const fraction = pct / 100;\n");
+    const { errors } = checkCommit(repo({ [R]: text, ...files }, [F]));
+    assert.strictEqual(errors.length, 1, errors.join("\n"));
+    assert.match(errors[0], /scratch\/report\.md:5: the patch removes/);
+  });
+}
+
+test("a fixture change that keeps every patched line passes, and reads no other plugin's reports", () => {
+  const text = report("  -const d = pct / 100;\n  +const fraction = pct / 100;\n");
+  const other = "plugins/q/evals/case-a/scratch/report.md";
+  const files = { [R]: text, [other]: report("  -nowhere\n"), [F]: fixture + "// more\n" };
+  assert.deepStrictEqual(checkCommit(repo(files, [F])).errors, []);
+});
+
 test("a context line no fixture holds is refused", () => {
   const text = report("  -const d = pct / 100;\n     // Round to dollars.\n");
   assert.strictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors.length, 1);
