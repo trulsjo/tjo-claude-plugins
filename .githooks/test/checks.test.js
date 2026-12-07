@@ -63,6 +63,23 @@ test("a saved report whose patch removes a line no fixture holds is refused, nam
 
 // A report's fences are read only in the layouts the audit skill writes: at the line's start, or
 // indented with spaces to exactly where its list item's text starts.
+test("after a sub-list, a fence at the outer item's text is read", () => {
+  const bad = "  -const d = pct / 1000;";
+  for (const between of ["", "  more of a\n"]) {
+    const text = `- a:\n  - sub one\n${between}\n  \`\`\`diff\n${bad}\n  \`\`\`\n`;
+    const line = between ? 6 : 5;
+    const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
+    assert.deepStrictEqual(errors.map((e) => e.split(": the")[0]), [`${R}:${line}`], JSON.stringify(between));
+  }
+});
+
+test("a sub-item's fence stands at the sub-item's text, and no column between is taken", () => {
+  const ok = "- a:\n  - sub one\n\n    ```diff\n    -const d = pct / 1000;\n    ```\n";
+  assert.deepStrictEqual(checkCommit(repo({ [R]: ok, [F]: fixture }, [R])).errors.map((e) => e.split(": the")[0]), [`${R}:5`]);
+  const between = "- a:\n  - sub one\n\n   ```diff\n   -x\n   ```\n";
+  assert.deepStrictEqual(checkCommit(repo({ [R]: between, [F]: fixture }, [R])).errors.map((e) => e.split(";")[0]), [`${R}:4: a fence at another indent`]);
+});
+
 test("a file header pair at its fence's indent is skipped, and the patch after it read", () => {
   const text = report("  --- a/shop/src/cart.ts\n  +++ b/shop/src/cart.ts\n  -const d = pct / 1000;\n");
   const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
