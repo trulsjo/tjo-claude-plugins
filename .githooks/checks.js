@@ -60,8 +60,25 @@ const LIST_MARKER = /^ *(?:[-*+]|\d{1,9}[.)]) +(?=\S)/;
 // A line of three or more -, * or _ is a thematic break, never a list item (GFM).
 const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const FENCE_LINE = /^(`{3,}|~{3,})(.*)$/;
-// A fence opened in a blockquote, after any further quote marks and list items' markers.
-const QUOTED_FENCE = /^[ \t]*>(?:[ \t]*>|[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)*[ \t]*(`{3,}|~{3,})(.*)$/;
+const QUOTE_LIST_MARKER = /^(?:[-*+]|\d{1,9}[.)])[ \t]+/;
+
+// A fence opened in a blockquote, after any further quote marks and list items' markers, as a
+// FENCE_LINE match, or null. Each prefix is read once, never retried, so a deep one stays fast.
+function quotedFence(line) {
+  let rest = line.replace(/^[ \t]*/, "");
+  if (rest[0] !== ">") return null;
+  rest = rest.slice(1);
+  for (;;) {
+    rest = rest.replace(/^[ \t]*/, "");
+    if (rest[0] === ">") {
+      rest = rest.slice(1);
+      continue;
+    }
+    const marker = rest.match(QUOTE_LIST_MARKER);
+    if (!marker) return rest.match(FENCE_LINE);
+    rest = rest.slice(marker[0].length);
+  }
+}
 
 // A saved report's patches are replayed against the eval fixtures, so each line a patch removes
 // or keeps must be a line of one of its plugin's fixtures. A `--- ` line is a file header only
@@ -85,7 +102,7 @@ function patchErrors(file, text, fixtureLines) {
     if (fence === null) {
       const lead = line.match(/^[ \t]*/)[0];
       const open = line.slice(lead.length).match(FENCE_LINE);
-      const quoted = line.match(QUOTED_FENCE);
+      const quoted = quotedFence(line);
       if (quoted && !(quoted[1][0] === "`" && quoted[2].includes("`"))) return layoutError(i, "a fence in a blockquote");
       if (line.trim() && !open) {
         closeItems(lead.length);

@@ -135,6 +135,13 @@ test("a quoted tilde fence whose info string holds a backtick is still refused",
   assert.deepStrictEqual(errors.map((e) => e.split("; a saved report")[0]), [`${R}:1: a fence in a blockquote`]);
 });
 
+test("a deep list in a quote, with no fence, is read without backtracking", () => {
+  const text = "> " + "-    ".repeat(13) + "prose\n";
+  const start = Date.now();
+  assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
+  assert.ok(Date.now() - start < 500, `took ${Date.now() - start} ms`);
+});
+
 test("a quoted line whose dash is no list marker, before a run of backticks, is read as text", () => {
   const text = "> -note: ```diff tags a fence\n";
   assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
