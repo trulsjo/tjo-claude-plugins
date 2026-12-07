@@ -1,6 +1,5 @@
-# Runs the pre-commit checks' lint, format check and tests, and the checks themselves over the
-# whole index, on each pull request and each push to main. Without claude on the runner's PATH,
-# plugin validation is skipped, as the hook does locally where claude is missing.
+# Without claude on the runner's PATH, plugin validation is skipped, as the hook does locally
+# where claude is missing.
 name: Checks
 
 on:
