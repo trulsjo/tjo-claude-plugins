@@ -102,6 +102,12 @@ test("a tab-indented fence, as under a list item, is checked", () => {
   assert.deepStrictEqual(errors.map((e) => e.split(": the")[0]), [`${R}:4`]);
 });
 
+test("a diff fence shown inside another fence is an example, not a patch", () => {
+  const text = "````text\n~~~diff\n-not a fixture line\n~~~\n```diff\n-nor this\n```\n````\n```diff\n-but this is\n```\n";
+  const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
+  assert.deepStrictEqual(errors.map((e) => e.split(": the")[0]), [`${R}:10`]);
+});
+
 test("a context line no fixture holds is refused", () => {
   const text = report("  -const d = pct / 100;\n     // Round to dollars.\n");
   assert.strictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors.length, 1);

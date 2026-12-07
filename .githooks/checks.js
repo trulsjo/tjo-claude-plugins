@@ -50,7 +50,8 @@ function leakErrors(file, text) {
 function patchErrors(file, text, fixtureLines) {
   const errors = [];
   const lines = text.split("\n");
-  // The open fence: its indent, and the run of ` or ~ that opened it.
+  // The open fence of any language: its indent, the run of ` or ~ that opened it, and whether it
+  // is a diff. A diff fence inside another fence is an example, not a patch.
   let fence = null;
   // A fenced line loses at most its fence's indent (spaces or tabs), as GitHub renders it.
   const bodyAt = (i) => {
@@ -60,8 +61,9 @@ function patchErrors(file, text, fixtureLines) {
   };
   for (let i = 0; i < lines.length; i++) {
     if (fence === null) {
-      const open = lines[i].match(/^([ \t]*)(`{3,}|~{3,})diff\s*$/);
-      if (open) fence = { indent: open[1], marks: open[2] };
+      // A backtick fence's info string holds no backtick (GFM).
+      const open = lines[i].match(/^([ \t]*)(?:(`{3,})([^`]*)|(~{3,})(.*))$/);
+      if (open) fence = { indent: open[1], marks: open[2] || open[4], diff: (open[3] ?? open[5]).trim() === "diff" };
       continue;
     }
     const close = lines[i].match(/^[ \t]*(`{3,}|~{3,})\s*$/);
@@ -69,6 +71,7 @@ function patchErrors(file, text, fixtureLines) {
       fence = null;
       continue;
     }
+    if (!fence.diff) continue;
     const body = bodyAt(i);
     if (body.startsWith("--- ") && bodyAt(i + 1).startsWith("+++ ")) {
       i++;
