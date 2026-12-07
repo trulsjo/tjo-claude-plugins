@@ -167,11 +167,15 @@ function rubricErrors(repo) {
     const [gone, left] = rubric === undefined ? [RUBRIC, ADOPTED] : [ADOPTED, RUBRIC];
     return [`${gone} is deleted, but ${left} is still there: delete both or neither.`];
   }
+  if (!/^## Local rules$/m.test(doc)) {
+    return [`${ADOPTED} has no "## Local rules" line, under which adopt-comment-standard keeps this repo's own rules.`];
+  }
   const body = doc.replace(/^<!--.*-->\n\n/, "").split(/^## Local rules$/m)[0];
   if (body === rubric + "\n") return [];
   return [
     `${ADOPTED} no longer holds ${RUBRIC} verbatim.\n` +
-      "  Re-run adopt-comment-standard in this repo and stage both files together.",
+      '  Bump "version" in plugins/comment-hygiene/.claude-plugin/plugin.json, re-run adopt-comment-standard in this repo,\n' +
+      "  and stage the three files together: adopt rewrites the doc only when the plugin's version is newer than its stamp.",
   ];
 }
 

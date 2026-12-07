@@ -102,7 +102,7 @@ test("a rubric change is refused alone and passes with the re-adopted doc", () =
   const rubric = { "plugins/comment-hygiene/rubric.md": "# Rubric\n\nNew rule.\n" };
   const alone = commit(rubric);
   assert.strictEqual(alone.status, 1, alone.output);
-  assert.match(alone.output, /Re-run adopt-comment-standard/);
+  assert.match(alone.output, /Bump "version" in .*plugin\.json, re-run adopt-comment-standard/);
   const both = commit({ ...rubric, "docs/agents/comment-standards.md": "<!-- stamp -->\n\n# Rubric\n\nNew rule.\n\n## Local rules\n" });
   assert.strictEqual(both.status, 0, both.output);
 });
