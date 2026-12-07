@@ -120,7 +120,9 @@ for (const [what, text, line, why] of [
   ["a fence three columns past a quote's optional space", ">    ```diff\n>    -x\n>    ```\n", 1, "a fence in a blockquote"],
   ["a fence a tab past a quote mark", ">\t```diff\n>\t-x\n>\t```\n", 1, "a fence in a blockquote"],
   ["a fence four spaces past a quoted list marker", "> -    ~~~diff\n>      -x\n>      ~~~\n", 1, "a fence in a blockquote"],
-  ["a fence in a sub-list in a blockquote", "Text.\n\n> 1. * ~~~diff\n>      -x\n>      ~~~\n", 3, "a fence in a blockquote"],
+  ["a quoted fence in a sub-item, four spaces in", "- a\n\n    - > ```x\n", 3, "a fence in a blockquote"],
+  ["a quoted fence in a list item three spaces in", "Text.\n\n   - > ```x\n", 3, "a fence in a blockquote"],
+  ["a fence in a sub-list in a blockquote","Text.\n\n> 1. * ~~~diff\n>      -x\n>      ~~~\n", 3, "a fence in a blockquote"],
 ]) {
   test(`${what} is refused, naming the line, and its patches are not read`, () => {
     const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
@@ -150,6 +152,8 @@ test("a deep list in a quote, with no fence, is read without backtracking", () =
 for (const [what, text] of [
   ["five spaces past a quote mark", ">      - ```x\n"],
   ["five spaces past a quoted list marker", "> -     ```diff\n"],
+  ["at the top level, four spaces in", "Text.\n\n    - > ```x\n"],
+  ["in a list item, four spaces past its text", "- a\n\n      - > ```x\n"],
 ]) {
   test(`indented code ${what} is no fence, and passes`, () => {
     assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
