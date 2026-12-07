@@ -60,23 +60,32 @@ const LIST_MARKER = /^ *(?:[-*+]|\d{1,9}[.)]) +(?=\S)/;
 // A line of three or more -, * or _ is a thematic break, never a list item (GFM).
 const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const FENCE_LINE = /^(`{3,}|~{3,})(.*)$/;
-const QUOTE_LIST_MARKER = /^(?:[-*+]|\d{1,9}[.)])[ \t]+/;
+// A list item's marker, followed by a space or tab.
+const QUOTE_LIST_MARKER = /^([-*+]|\d{1,9}[.)])(?=[ \t])/;
 
 // A fence opened in a blockquote, after quote marks and list items' markers in any order, as a
 // FENCE_LINE match, or null. Each prefix is read once, never retried, so a deep one stays fast.
+// Five or more columns after a quote mark or a list marker start indented code, which holds no
+// fence (GFM): a quote mark's optional space and a list marker's own space, then four more.
 function quotedFence(line) {
-  let rest = line;
+  let pos = 0;
+  let col = 0;
   let quoted = false;
+  // Steps past spaces and tabs, a tab reaching the next multiple of four columns; returns the
+  // columns passed.
+  const skipBlanks = () => {
+    const from = col;
+    for (; line[pos] === " " || line[pos] === "\t"; pos++) col = line[pos] === "\t" ? col + 4 - (col % 4) : col + 1;
+    return col - from;
+  };
+  skipBlanks();
   for (;;) {
-    rest = rest.replace(/^[ \t]*/, "");
-    if (rest[0] === ">") {
-      quoted = true;
-      rest = rest.slice(1);
-      continue;
-    }
-    const marker = rest.match(QUOTE_LIST_MARKER);
-    if (!marker) return quoted ? rest.match(FENCE_LINE) : null;
-    rest = rest.slice(marker[0].length);
+    const marker = line[pos] === ">" ? ">" : (line.slice(pos).match(QUOTE_LIST_MARKER) || [])[1];
+    if (!marker) return quoted ? line.slice(pos).match(FENCE_LINE) : null;
+    if (marker === ">") quoted = true;
+    pos += marker.length;
+    col += marker.length;
+    if (skipBlanks() >= 5) return null;
   }
 }
 
