@@ -61,11 +61,27 @@ test("a saved report whose patch removes a line no fixture holds is refused, nam
   assert.match(errors[0], /scratch\/report\.md:5: .*no fixture.*pct \/ 1000/);
 });
 
-test("a removal line written without its fence's indent is still checked", () => {
-  const text = report("-const d = pct / 1000;\n  +const fraction = pct / 100;\n");
+test("a removal line written without its fence's indent is still checked, outside a list", () => {
+  const text = "# Report\n\nText.\n\n  ```diff\n-const d = pct / 1000;\n  +const fraction = pct / 100;\n  ```\n";
   const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
   assert.strictEqual(errors.length, 1, errors.join("\n"));
-  assert.match(errors[0], /report\.md:5: the patch removes .*pct \/ 1000/);
+  assert.match(errors[0], /report\.md:6: the patch removes .*pct \/ 1000/);
+});
+
+// GitHub ends a list item, and any fence open in it, at a non-blank line indented less than the
+// item's content (gh api markdown, 2026-12-07).
+test("a fence left open in a list item ends with the item, so a later diff fence is checked", () => {
+  for (const marker of ["-", "1."]) {
+    const pad = " ".repeat(marker.length + 1);
+    const text = `${marker} item:\n\n${pad}\`\`\`ts\n${pad}const x = 1;\n\nAfter the list.\n\n\`\`\`diff\n-not a fixture line\n\`\`\`\n`;
+    const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
+    assert.deepStrictEqual(errors.map((e) => e.split(": the")[0]), [`${R}:9`], marker);
+  }
+});
+
+test("in a list item, a line indented less than the item ends its diff fence and is no patch line", () => {
+  const text = report("-const d = pct / 1000;\n  +const fraction = pct / 100;\n");
+  assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
 });
 
 test("a tilde-fenced patch is checked, and a backtick line does not close it", () => {
