@@ -427,6 +427,7 @@ for (const [what, line] of [
   ["in Git Bash's form", "cd /c/Users/someone/proj"],
   ["in a lowercase Windows path", String.raw`{"cwd":"c:\\users\\someone"}`],
   ["under a lowercase WSL mount", "cd /mnt/c/users/someone"],
+  ["in Git Bash's lowercase form on drive c, with a folder under it", "cd /c/users/someone/proj"],
 ]) {
   test(`a home folder ${what} is refused`, () => {
     const { errors } = checkCommit(repo({ [H]: line + "\n" }, [H]));
@@ -449,7 +450,7 @@ test("example addresses in any case pass", () => {
 });
 
 test("a home or Users folder inside a project path is no leak", () => {
-  const text = '{"x":"app/home/index.ts sub-a/home/x docs/Users/guide.md ab/Users/x ~/home/x GET /v/users/42"}\n';
+  const text = '{"x":"app/home/index.ts sub-a/home/x docs/Users/guide.md ab/Users/x ~/home/x GET /v/users/42 GET /v/users/42/posts GET /c/users/42"}\n';
   assert.deepStrictEqual(checkCommit(repo({ [H]: text }, [H])).errors, []);
 });
 
