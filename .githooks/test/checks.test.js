@@ -114,6 +114,14 @@ test("a staged shell script with a syntax error is refused, naming it", () => {
   assert.match(errors[0], /^a\/bad\.sh: /);
 });
 
+test("bash -n reads a staged script as staged, Windows line endings included", () => {
+  // Git Bash accepts CRLF; Linux bash refuses it, so the check must pass it on unchanged.
+  const inputs = [];
+  const r = repo({ "a/crlf.sh": "echo hi\r\n" }, ["a/crlf.sh"], (cmd, args, input) => (inputs.push(input), { status: 0, stdout: "", stderr: "" }));
+  checkCommit(r);
+  assert.deepStrictEqual(inputs, ["echo hi\r\n"]);
+});
+
 test("a commit staging no shell script starts no bash", () => {
   const r = repo({ "a/bad.sh": "if true; then\n", "b.txt": "x" }, ["b.txt"]);
   assert.deepStrictEqual(checkCommit(r).errors, []);

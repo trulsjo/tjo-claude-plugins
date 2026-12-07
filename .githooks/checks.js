@@ -271,13 +271,14 @@ function shellErrors(repo) {
 }
 
 function checkCommit(repo) {
-  // Every check reads text with line endings normalised to \n.
+  // Every check reads text with line endings normalised to \n, but bash -n, which reads a script
+  // as staged: bash on Linux refuses a script with Windows line endings.
   const lf = Object.create(repo, {
     read: { value: (p) => repo.read(p)?.replace(/\r\n?/g, "\n") },
   });
   const validated = validation(lf);
   return {
-    errors: [...recordingErrors(lf), ...caseTableErrors(lf), ...rubricErrors(lf), ...validated.errors, ...shellErrors(lf)],
+    errors: [...recordingErrors(lf), ...caseTableErrors(lf), ...rubricErrors(lf), ...validated.errors, ...shellErrors(repo)],
     warnings: [...staleWarnings(lf), ...validated.warnings],
   };
 }
