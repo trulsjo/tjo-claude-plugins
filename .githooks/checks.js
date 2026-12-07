@@ -266,7 +266,7 @@ function shellErrors(repo) {
     if (text === undefined) continue;
     const r = repo.run("bash", ["-n"], text);
     if (r.error) errors.push(`${file}: could not start bash for its syntax check: ${r.error.message}`);
-    else if (r.status !== 0) errors.push(`${file}: ${r.stderr.trim().replace(/^bash: /gm, "")}`);
+    else if (r.status !== 0) errors.push(`${file}: ${r.stderr.trim().replace(/^(?:\S*[/\\])?bash(?:\.exe)?: /gm, "")}`);
   }
   return errors;
 }
