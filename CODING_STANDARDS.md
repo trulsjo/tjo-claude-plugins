@@ -8,7 +8,8 @@ Rules a code review applies to a change.
   for what the documentation states.
 - **Figures.** A figure in a commit body, README or test name (a timing, a count, a size) gives the
   command that produced it; a timing gives more than one run.
-- **Checks of written formats.** A check of a format one of our tools writes accepts the layouts
-  that tool writes and refuses everything else, naming the line. It does not re-derive the format's
-  full grammar (Markdown, YAML): a fix that adds a grammar case (tab columns, indented code, nesting
-  order) is a finding.
+- **Checks of written formats.** A new or changed check of a format one of our tools writes accepts
+  the layouts that tool writes and refuses everything else, naming the line. A grammar case (of
+  Markdown, YAML) belongs where the check needs it to recognise a layout the tool writes; one that
+  tells apart layouts the tool never writes (tab columns, indented code, nesting order) is a
+  finding, and its fix refuses those lines instead.
