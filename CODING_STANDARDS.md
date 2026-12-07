@@ -16,9 +16,12 @@ Rules a code review applies to a change.
   Markdown, YAML) belongs where the check needs it to recognise a layout the writer writes; one
   that tells apart layouts it never writes (tab columns, indented code, nesting order) is a
   finding, and its fix refuses those lines instead.
-- **Evidence for the pre-commit checks.** A claim about what the checks in `.githooks/` do, in a
-  commit body or PR body, is shown by a test in `.githooks/test/`, which `npm test` and CI run, and
-  the body cites the test and its runs: red with the change reverted, green with it. A test asserts
-  how the present tree behaves: a claim that a change leaves behaviour as it was is a test committed
-  before the change, green on both sides of it, and red under a breakage the body names. A script outside the repository counts as evidence only where its run needs
-  another revision's files, and the body gives its whole text.
+- **Evidence for the pre-commit checks.** A claim, in a commit body or PR body, about what a change
+  does to what the checks in `.githooks/` refuse, warn of or pass is shown by a test in
+  `.githooks/test/`, which `npm test` and CI run, and the body cites the test and its runs: red with
+  the change reverted, green with it. A test asserts how the present tree behaves: a claim that a
+  change leaves behaviour as it was is a test committed before the change, green on both sides of
+  it, and red under a breakage the body names. What a development tool makes of the checks' source
+  (a lint count, a formatter's output) is a figure, under "Figures". A script outside the repository
+  counts as evidence only where its run needs another revision's files, and the body gives its
+  whole text.
