@@ -69,8 +69,12 @@ function patchErrors(file, text, fixtureLines) {
   const errors = [];
   const lines = text.split("\n");
   const layoutError = (i, what) => [`${file}:${i + 1}: ${what}; ${FENCE_LAYOUT}`];
-  // The column the current list item's text starts at, or null outside a list.
-  let item = null;
+  // The columns the open list items' text starts at, outermost first: a non-blank line closes each
+  // item whose text starts right of the line's indent.
+  const items = [];
+  const closeItems = (indent) => {
+    while (items.length && items[items.length - 1] > indent) items.pop();
+  };
   // The open fence: the line it opened on, its indent, the run of ` or ~ that opened it, and
   // whether it is a diff.
   let fence = null;
@@ -81,15 +85,16 @@ function patchErrors(file, text, fixtureLines) {
       const open = line.slice(lead.length).match(FENCE_LINE);
       if (/^[ \t]*(?:>[ \t]*)+(`{3,}|~{3,})/.test(line)) return layoutError(i, "a fence in a blockquote");
       if (line.trim() && !open) {
+        closeItems(lead.length);
         const marker = !THEMATIC_BREAK.test(line) && line.match(LIST_MARKER);
-        if (marker) item = marker[0].length;
-        else if (lead.length === 0 || (item !== null && lead.length < item)) item = null;
+        if (marker) items.push(marker[0].length);
         continue;
       }
       if (!open) continue;
-      if (lead.length > 0 && (lead.includes("\t") || lead.length !== item)) return layoutError(i, "a fence at another indent");
+      closeItems(lead.length);
+      const itemText = items.length ? items[items.length - 1] : 0;
+      if (lead.length > 0 && (lead.includes("\t") || lead.length !== itemText)) return layoutError(i, "a fence at another indent");
       if (open[1][0] === "`" && open[2].includes("`")) continue;
-      if (lead.length === 0) item = null;
       fence = { line: i, indent: lead.length, marks: open[1], diff: open[2].trim() === "diff" };
       continue;
     }
