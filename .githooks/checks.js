@@ -62,20 +62,20 @@ const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const FENCE_LINE = /^(`{3,}|~{3,})(.*)$/;
 const QUOTE_LIST_MARKER = /^(?:[-*+]|\d{1,9}[.)])[ \t]+/;
 
-// A fence opened in a blockquote, after any further quote marks and list items' markers, as a
+// A fence opened in a blockquote, after quote marks and list items' markers in any order, as a
 // FENCE_LINE match, or null. Each prefix is read once, never retried, so a deep one stays fast.
 function quotedFence(line) {
-  let rest = line.replace(/^[ \t]*/, "");
-  if (rest[0] !== ">") return null;
-  rest = rest.slice(1);
+  let rest = line;
+  let quoted = false;
   for (;;) {
     rest = rest.replace(/^[ \t]*/, "");
     if (rest[0] === ">") {
+      quoted = true;
       rest = rest.slice(1);
       continue;
     }
     const marker = rest.match(QUOTE_LIST_MARKER);
-    if (!marker) return rest.match(FENCE_LINE);
+    if (!marker) return quoted ? rest.match(FENCE_LINE) : null;
     rest = rest.slice(marker[0].length);
   }
 }
