@@ -37,4 +37,4 @@ It needs bash, node and git; `claude` too for plugin validation, which is skippe
 
 `node .githooks/checks.js --all` runs every check over the whole index. Tests: `node --test ".githooks/test/*.test.js"`.
 
-The checks' own code has dev tools (`npm ci` installs them): `npm run lint` (eslint with eslint-plugin-regexp, which flags a pattern that can backtrack exponentially), `npm run format` or `npm run format:check` (prettier), and `npm test`. The Checks workflow runs the lint, the format check, the tests and `--all` on each pull request and each push to `main`.
+The checks' own code has dev tools (`npm ci` installs them): `npm run lint` (eslint with eslint-plugin-regexp, which flags a pattern that can backtrack exponentially), `npm run format` or `npm run format:check` (prettier), and `npm test`. The Checks workflow runs the lint, the format check, the tests and `--all` on each pull request and each push to `main`; `claude` is not on its runner, so it skips plugin validation, and a broken `plugin.json` or marketplace fails only the local hook.
