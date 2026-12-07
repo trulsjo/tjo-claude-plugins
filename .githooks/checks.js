@@ -138,10 +138,13 @@ function caseTableErrors(repo) {
   const errors = [];
   for (const plugin of plugins) {
     const readmePath = `plugins/${plugin}/README.md`;
-    const names = caseTableNames(repo.read(readmePath) || "");
-    if (!names) continue;
     const caseRe = new RegExp(`^plugins/${plugin}/evals/([^/]+)/case\\.yaml$`);
     const cases = repo.paths.map((p) => (p.match(caseRe) || [])[1]).filter(Boolean);
+    const names = caseTableNames(repo.read(readmePath) || "");
+    if (!names) {
+      if (cases.length) errors.push(`${readmePath}: no | Case | Checks | table, though the plugin has eval cases: ${cases.join(", ")}`);
+      continue;
+    }
     const covers = (row, c) => (row.endsWith("*") ? c.startsWith(row.slice(0, -1)) : c === row);
     for (const c of cases) {
       if (!names.some((n) => covers(n, c))) errors.push(`${readmePath}: the case table has no row for eval case ${c}`);

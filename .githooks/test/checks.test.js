@@ -188,6 +188,20 @@ test("a deleted eval case still in the table is refused", () => {
   assert.strictEqual(checkCommit(repo(files, [caseYaml("audit-two")])).errors.length, 1);
 });
 
+for (const [what, files] of [
+  ["a README without its case table", { [RM]: "# p\n\nNo evals here.\n" }],
+  ["a deleted README", {}],
+]) {
+  test(`${what} is refused while the plugin has eval cases`, () => {
+    const { errors } = checkCommit(repo({ ...files, [caseYaml("audit-one")]: "x" }, [RM]));
+    assert.deepStrictEqual(errors, [`${RM}: no | Case | Checks | table, though the plugin has eval cases: audit-one`]);
+  });
+}
+
+test("a README without a case table passes when the plugin has no eval cases", () => {
+  assert.deepStrictEqual(checkCommit(repo({ [RM]: "# p\n" }, [RM])).errors, []);
+});
+
 test("a starred row stands for every case it matches, and other tables are not read", () => {
   const files = {
     [RM]: readme(["audit-one", "audit-keep-*"]),
