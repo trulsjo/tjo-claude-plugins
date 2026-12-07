@@ -112,17 +112,17 @@ for (const [what, text, line, why] of [
   ["a closing line at another indent", "- a\n\n  ```diff\n  -x\n   ```\n", 5, "a fence inside another fence, or a closing line at another indent"],
   ["a fence that never closes", "```diff\n-const d = pct / 100;\n", 1, "a fence that never closes"],
   ["a header's +++ line short of its fence's indent", "- a\n\n  ```diff\n  --- a/file\nxx+++ b/file\n  ```\n", 5, "a line indented less than its fence"],
-  ["a fence in a blockquote", "> ```diff\n> -not a fixture line\n> ```\n", 1, "a fence in a blockquote"],
-  ["a fence in a nested blockquote in a list item", "- a\n\n  > > ~~~diff\n  > > -x\n  > > ~~~\n", 3, "a fence in a blockquote"],
-  ["a fence in a list item in a blockquote", "> - ```diff\n>   -not a fixture line\n>   ```\n", 1, "a fence in a blockquote"],
-  ["a fence in a blockquote in a list item, left open", "- > ```diff\n  > -not a fixture line\n\nAfter.\n", 1, "a fence in a blockquote"],
-  ["a fence in a list item in a blockquote in a list item", "1. > * ~~~diff\n   >   -x\n   >   ~~~\n", 1, "a fence in a blockquote"],
-  ["a fence three columns past a quote's optional space", ">    ```diff\n>    -x\n>    ```\n", 1, "a fence in a blockquote"],
-  ["a fence a tab past a quote mark", ">\t```diff\n>\t-x\n>\t```\n", 1, "a fence in a blockquote"],
-  ["a fence four spaces past a quoted list marker", "> -    ~~~diff\n>      -x\n>      ~~~\n", 1, "a fence in a blockquote"],
-  ["a quoted fence in a sub-item, four spaces in", "- a\n\n    - > ```x\n", 3, "a fence in a blockquote"],
-  ["a quoted fence in a list item three spaces in", "Text.\n\n   - > ```x\n", 3, "a fence in a blockquote"],
-  ["a fence in a sub-list in a blockquote","Text.\n\n> 1. * ~~~diff\n>      -x\n>      ~~~\n", 3, "a fence in a blockquote"],
+  ["a fence in a blockquote", "> ```diff\n> -not a fixture line\n> ```\n", 1, "a quoted line holding ``` or ~~~"],
+  ["a fence in a nested blockquote in a list item", "- a\n\n  > > ~~~diff\n  > > -x\n  > > ~~~\n", 3, "a quoted line holding ``` or ~~~"],
+  ["a fence in a list item in a blockquote", "> - ```diff\n>   -not a fixture line\n>   ```\n", 1, "a quoted line holding ``` or ~~~"],
+  ["a fence in a blockquote in a list item, left open", "- > ```diff\n  > -not a fixture line\n\nAfter.\n", 1, "a quoted line holding ``` or ~~~"],
+  ["a fence in a list item in a blockquote in a list item", "1. > * ~~~diff\n   >   -x\n   >   ~~~\n", 1, "a quoted line holding ``` or ~~~"],
+  ["a fence three columns past a quote's optional space", ">    ```diff\n>    -x\n>    ```\n", 1, "a quoted line holding ``` or ~~~"],
+  ["a fence a tab past a quote mark", ">\t```diff\n>\t-x\n>\t```\n", 1, "a quoted line holding ``` or ~~~"],
+  ["a fence four spaces past a quoted list marker", "> -    ~~~diff\n>      -x\n>      ~~~\n", 1, "a quoted line holding ``` or ~~~"],
+  ["a quoted fence in a sub-item, four spaces in", "- a\n\n    - > ```x\n", 3, "a quoted line holding ``` or ~~~"],
+  ["a quoted fence in a list item three spaces in", "Text.\n\n   - > ```x\n", 3, "a quoted line holding ``` or ~~~"],
+  ["a fence in a sub-list in a blockquote", "Text.\n\n> 1. * ~~~diff\n>      -x\n>      ~~~\n", 3, "a quoted line holding ``` or ~~~"],
 ]) {
   test(`${what} is refused, naming the line, and its patches are not read`, () => {
     const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
@@ -130,17 +130,31 @@ for (const [what, text, line, why] of [
   });
 }
 
-test("a quoted inline code span of three backticks is no fence, and a quoted fence after it is refused", () => {
-  const text = "> run ```x``` here\n> ```x```\n> - ```y```\n\n> ```diff\n> -x\n> ```\n";
-  const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
-  assert.deepStrictEqual(errors.map((e) => e.split("; a saved report")[0]), [`${R}:5: a fence in a blockquote`]);
-});
+for (const [what, indent] of [["a tab", "\t"], ["four spaces", "    "]]) {
+  test(`a quoted diff fence indented ${what} in a list item is refused, naming the line`, () => {
+    const text = `- item\n\n${indent}> \`\`\`diff\n${indent}> -not a fixture line\n${indent}> \`\`\`\n`;
+    const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
+    assert.strictEqual(errors.length, 1, errors.join("\n"));
+    assert.match(errors[0], new RegExp(`^${R}:3: `));
+  });
+}
 
-test("a quoted tilde fence whose info string holds a backtick is still refused", () => {
-  const text = "> ~~~x`y\n> -x\n> ~~~\n";
-  const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
-  assert.deepStrictEqual(errors.map((e) => e.split("; a saved report")[0]), [`${R}:1: a fence in a blockquote`]);
-});
+// Quoted lines that open no fence under GFM, but hold ``` or ~~~: the audit skill writes none, so
+// each is refused all the same.
+for (const [what, text, line] of [
+  ["an inline code span of three backticks", "> run ```x``` here\n", 1],
+  ["a tilde fence whose info string holds a backtick", "> ~~~x`y\n> -x\n> ~~~\n", 1],
+  ["a dash that is no list marker, before a run of backticks", "> -note: ```diff tags a fence\n", 1],
+  ["indented code five spaces past a quote mark", ">      - ```x\n", 1],
+  ["indented code five spaces past a quoted list marker", "> -     ```diff\n", 1],
+  ["indented code at the top level, four spaces in", "Text.\n\n    - > ```x\n", 3],
+  ["indented code in a list item, four spaces past its text", "- a\n\n      - > ```x\n", 3],
+]) {
+  test(`a quoted line holding ${what} is refused, naming the line`, () => {
+    const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
+    assert.deepStrictEqual(errors.map((e) => e.split("; a saved report")[0]), [`${R}:${line}: a quoted line holding \`\`\` or ~~~`]);
+  });
+}
 
 test("a deep list in a quote, with no fence, is read without backtracking", () => {
   const text = "> " + "-    ".repeat(13) + "prose\n";
@@ -149,29 +163,20 @@ test("a deep list in a quote, with no fence, is read without backtracking", () =
   assert.ok(Date.now() - start < 500, `took ${Date.now() - start} ms`);
 });
 
-for (const [what, text] of [
-  ["five spaces past a quote mark", ">      - ```x\n"],
-  ["five spaces past a quoted list marker", "> -     ```diff\n"],
-  ["at the top level, four spaces in", "Text.\n\n    - > ```x\n"],
-  ["in a list item, four spaces past its text", "- a\n\n      - > ```x\n"],
-]) {
-  test(`indented code ${what} is no fence, and passes`, () => {
-    assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
-  });
-}
-
 test("a list item whose text holds a > before a run of tildes is read as text", () => {
   const text = "- a > ~~~diff\n";
   assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
 });
 
-test("a quoted line whose dash is no list marker, before a run of backticks, is read as text", () => {
-  const text = "> -note: ```diff tags a fence\n";
+test("a deep list in a quote holding backticks at its end is read without backtracking", () => {
+  const text = "> " + "-    ".repeat(40) + "prose ``\n";
+  const start = Date.now();
   assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
+  assert.ok(Date.now() - start < 500, `took ${Date.now() - start} ms`);
 });
 
 for (const [what, files] of [
-  ["changing a fixture",{ [F]: "const d = pct / 10;\n" }],
+  ["changing a fixture", { [F]: "const d = pct / 10;\n" }],
   ["deleting a fixture", {}],
 ]) {
   test(`${what} rechecks the saved reports whose patches it held`, () => {
