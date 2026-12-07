@@ -283,8 +283,25 @@ module.exports = { checkCommit };
 // costs up to a second on Windows.
 function indexRepo(all) {
   const { spawnSync } = require("child_process");
+  const fs = require("fs");
+  const path = require("path");
   const run = (cmd, args, input) => {
-    const r = spawnSync(cmd, args, { input, maxBuffer: 1 << 30 });
+    let r = spawnSync(cmd, args, { input, maxBuffer: 1 << 30 });
+    // On Windows an npm install puts a program on PATH as <name>.cmd, which only cmd.exe starts.
+    if (r.error?.code === "ENOENT" && process.platform === "win32") {
+      const script = (process.env.PATH || "")
+        .split(path.delimiter)
+        .map((d) => path.join(d, `${cmd}.cmd`))
+        .find((f) => fs.existsSync(f));
+      if (script) {
+        const line = `"${[script, ...args].map((a) => `"${a}"`).join(" ")}"`;
+        r = spawnSync(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", line], {
+          input,
+          maxBuffer: 1 << 30,
+          windowsVerbatimArguments: true,
+        });
+      }
+    }
     if (r.error) return { error: r.error };
     return { status: r.status, stdout: r.stdout, stderr: r.stderr.toString() };
   };

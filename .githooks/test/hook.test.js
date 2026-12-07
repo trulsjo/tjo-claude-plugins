@@ -121,6 +121,17 @@ test("without claude on PATH a manifest commit passes with one skip line", () =>
   assert.strictEqual(r.output.trim(), "warning: claude is not on PATH; plugin validation skipped");
 });
 
+test("on Windows, a claude installed as claude.cmd validates", { skip: process.platform !== "win32" && "Windows only" }, () => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "claude-cmd-"));
+  fs.writeFileSync(path.join(bin, "claude.cmd"), "@echo claude.cmd ran: %*\r\n@exit /b 1\r\n");
+  const hasClaude = (d) => ["claude", "claude.exe", "claude.cmd"].some((n) => fs.existsSync(path.join(d, n)));
+  const PATH = [bin, ...process.env.PATH.split(path.delimiter).filter((d) => !hasClaude(d))].join(path.delimiter);
+  const r = commit({ "plugins/comment-hygiene/.claude-plugin/plugin.json": '{"name":"comment-hygiene"}\n' }, { ...process.env, PATH });
+  fs.rmSync(bin, { recursive: true, force: true });
+  assert.strictEqual(r.status, 1, r.output);
+  assert.match(r.output, /claude plugin validate plugins\/comment-hygiene failed:\s+claude\.cmd ran: "plugin" "validate" "plugins\/comment-hygiene"/);
+});
+
 // These run the real `claude plugin validate`, and are skipped where claude does not start.
 const noClaude = spawnSync("claude", ["--version"]).error ? "claude does not start here" : false;
 const manifest = "plugins/comment-hygiene/.claude-plugin/plugin.json";

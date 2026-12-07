@@ -24,7 +24,7 @@ Inside Claude Code: `/plugin marketplace add trulsjo/tjo-claude-plugins`, then `
 - `git config core.hooksPath .githooks`
 - `git config hooks.repoHooks .githooks`, when your global hooks run a repo's own hooks after their own checks. A repo-level `core.hooksPath` replaces a global one, as a repo's config overrides the global config ([git-config](https://git-scm.com/docs/git-config#FILES)), so the global hooks would no longer run.
 
-It needs bash, node and git; `claude` too for plugin validation, which is skipped with one line when `claude` is not on PATH. Each check runs only when the commit stages a file it reads:
+It needs bash, node and git; `claude` too for plugin validation, which is skipped with one line when `claude` is not on PATH (on Windows, `claude.cmd`, as an npm install puts it, counts too). Each check runs only when the commit stages a file it reads:
 
 | Check | Runs when the commit stages | Fails on |
 |---|---|---|
