@@ -240,17 +240,33 @@ function staleWarnings(repo) {
   return warnings;
 }
 
+const MARKETPLACE = ".claude-plugin/marketplace.json";
+
 // Validates the marketplace when its manifest is staged, and a plugin when its manifest or a
 // SKILL.md is: each target takes 1.5 to 2 s. A plugin the commit removes, leaving nothing of its
-// folder in the index, is checked through the marketplace that lists it.
+// folder in the index, is checked through the marketplace, and refused while it still lists it.
 function validation(repo) {
   const targets = new Set();
+  const removed = new Set();
   for (const p of repo.staged) {
     if (p.startsWith(".claude-plugin/")) targets.add(".");
     const m = p.match(/^(plugins\/[^/]+)\/(\.claude-plugin\/|(.+\/)?SKILL\.md$)/);
-    if (m) targets.add(repo.paths.some((q) => q.startsWith(`${m[1]}/`)) ? m[1] : ".");
+    if (!m) continue;
+    if (repo.paths.some((q) => q.startsWith(`${m[1]}/`))) targets.add(m[1]);
+    else (targets.add("."), removed.add(m[1]));
   }
   const errors = [];
+  // `claude plugin validate .` passes a marketplace listing a local plugin folder that is gone.
+  if (removed.size) {
+    let listed = [];
+    try {
+      listed = JSON.parse(repo.read(MARKETPLACE) || "{}").plugins || [];
+    } catch {}
+    for (const { source } of listed) {
+      const folder = typeof source === "string" && source.replace(/^\.\//, "").replace(/\/$/, "");
+      if (removed.has(folder)) errors.push(`${MARKETPLACE} still lists ${folder}, which this commit removes`);
+    }
+  }
   for (const target of targets) {
     const r = repo.run("claude", ["plugin", "validate", target]);
     if (r.error) {

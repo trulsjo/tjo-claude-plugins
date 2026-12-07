@@ -182,6 +182,19 @@ test("removing a plugin validates the marketplace, not the plugin's folder", () 
   assert.deepStrictEqual(r.started, ["claude plugin validate ."]);
 });
 
+test("removing a plugin the marketplace still lists is refused, with or without claude", () => {
+  const listing = JSON.stringify({ plugins: [{ name: "p", source: "./plugins/p/" }, { name: "q", source: "./plugins/q" }] });
+  const message = `${MP} still lists plugins/p, which this commit removes`;
+  assert.deepStrictEqual(checkCommit(repo({ [MP]: listing }, [PJ, SK])).errors, [message]);
+  const noClaude = () => ({ error: Object.assign(new Error("spawn claude ENOENT"), { code: "ENOENT" }) });
+  assert.deepStrictEqual(checkCommit(repo({ [MP]: listing }, [PJ, SK], noClaude)).errors, [message]);
+});
+
+test("removing a plugin along with its marketplace entry passes", () => {
+  const listing = JSON.stringify({ plugins: [{ name: "q", source: "./plugins/q" }, { name: "pp", source: "./plugins/pp" }] });
+  assert.deepStrictEqual(checkCommit(repo({ [MP]: listing }, [PJ, SK, MP])).errors, []);
+});
+
 test("deleting a plugin's manifest while its skills stay validates the plugin", () => {
   const r = repo({ [MP]: "{}", [SK]: manifests[SK] }, [PJ]);
   checkCommit(r);
