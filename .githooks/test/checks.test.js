@@ -115,7 +115,9 @@ for (const [what, text, line, why] of [
   ["a fence in a blockquote", "> ```diff\n> -not a fixture line\n> ```\n", 1, "a fence in a blockquote"],
   ["a fence in a nested blockquote in a list item", "- a\n\n  > > ~~~diff\n  > > -x\n  > > ~~~\n", 3, "a fence in a blockquote"],
   ["a fence in a list item in a blockquote", "> - ```diff\n>   -not a fixture line\n>   ```\n", 1, "a fence in a blockquote"],
-  ["a fence in a sub-list in a blockquote", "Text.\n\n> 1. * ~~~diff\n>      -x\n>      ~~~\n", 3, "a fence in a blockquote"],
+  ["a fence in a blockquote in a list item, left open", "- > ```diff\n  > -not a fixture line\n\nAfter.\n", 1, "a fence in a blockquote"],
+  ["a fence in a list item in a blockquote in a list item", "1. > * ~~~diff\n   >   -x\n   >   ~~~\n", 1, "a fence in a blockquote"],
+  ["a fence in a sub-list in a blockquote","Text.\n\n> 1. * ~~~diff\n>      -x\n>      ~~~\n", 3, "a fence in a blockquote"],
 ]) {
   test(`${what} is refused, naming the line, and its patches are not read`, () => {
     const { errors } = checkCommit(repo({ [R]: text, [F]: fixture }, [R]));
@@ -140,6 +142,11 @@ test("a deep list in a quote, with no fence, is read without backtracking", () =
   const start = Date.now();
   assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
   assert.ok(Date.now() - start < 500, `took ${Date.now() - start} ms`);
+});
+
+test("a list item whose text holds a > before a run of tildes is read as text", () => {
+  const text = "- a > ~~~diff\n";
+  assert.deepStrictEqual(checkCommit(repo({ [R]: text, [F]: fixture }, [R])).errors, []);
 });
 
 test("a quoted line whose dash is no list marker, before a run of backticks, is read as text", () => {
